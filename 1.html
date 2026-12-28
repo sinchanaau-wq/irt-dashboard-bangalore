@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IRT Operations Dashboard – Bangalore</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--ink:#232F3E;--ink2:#37475A;--amber:#FF9900;--amber-d:#B86E00;--bg:#EEF0F3;--card:#fff;--line:#D5D9DE;--mute:#5F6B7A;--ok:#1A7F4B;--bad:#B3261E;--r:6px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+header{background:var(--ink);color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border-bottom:3px solid var(--amber)}
+header h1{margin:0;font-size:19px;font-weight:600}
+header small{color:#B9C2CE;display:block;font-size:12px}
+.status{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:12.5px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:#37475A}
+.dot{width:9px;height:9px;border-radius:50%;background:#999}
+.pill.ok .dot{background:#3DDC84}.pill.err .dot{background:#FF6B5E}.pill.load .dot{background:var(--amber);animation:p 1s infinite}
+@keyframes p{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.pill.load .dot{animation:none}}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:var(--r);padding:6px 12px}
+button:hover{background:#F6F7F9}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--amber);border-color:var(--amber-d);font-weight:600;color:#111}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--amber-d);outline-offset:1px}
+main{max-width:1500px;margin:0 auto;padding:16px}
+.note{font-size:12px;color:var(--mute);margin:0 0 10px}
+.banner{display:none;margin-bottom:12px;padding:10px 14px;border-radius:var(--r);background:#FDECEA;border:1px solid #F0B4AF;color:#7A1A14}
+.banner.show{display:block}.banner.warn{background:#FFF4DD;border-color:#F0D08A;color:#6B4700}
+.filters{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:14px}
+.filters label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute)}
+.filters input,.filters select{padding:6px 8px;border:1px solid var(--line);border-radius:var(--r);background:#fff;min-width:130px}
+.quick{display:flex;flex-wrap:wrap;gap:6px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--amber);border-radius:var(--r);padding:12px 14px}
+.kpi span{display:block;color:var(--mute);font-size:12px}
+.kpi b{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;min-width:0;margin-bottom:14px}
+.grid .card{margin-bottom:0}
+.card h2{margin:0 0 10px;font-size:15px;font-weight:600;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}
+.card h2 small{font-weight:400;color:var(--mute);font-size:12px}
+.card h2 select{padding:3px 6px;border:1px solid var(--line);border-radius:var(--r);font-size:13px;font-weight:400}
+.chart{position:relative;height:280px}
+.empty{color:var(--mute);padding:24px;text-align:center}
+.scroll{overflow-x:auto;max-height:520px;overflow-y:auto}
+.scroll.free{max-height:none}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 10px;border-bottom:1px solid #E6E9ED;text-align:left;white-space:nowrap;max-width:320px;overflow:hidden;text-overflow:ellipsis}
+th{background:#F6F7F9;position:sticky;top:0}
+th[data-k]{cursor:pointer;user-select:none}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.tag{font-size:11px;padding:1px 7px;border-radius:99px;margin-left:6px}
+.tag.hi{background:#FDECEA;color:var(--bad)}.tag.lo{background:#E3F4EA;color:var(--ok)}.tag.zero{background:#E6E9ED;color:var(--mute)}
+td .tag:first-child{margin-left:0}
+.pager{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:10px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.tools input{flex:1;min-width:200px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r)}
+.chip{padding:4px 11px;border-radius:99px}.chip.on{background:var(--amber);border-color:var(--amber-d);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tabs{background:var(--ink2);display:flex;gap:4px;padding:0 20px;flex-wrap:wrap}
+.tab{background:transparent;border:0;border-bottom:3px solid transparent;color:#B9C2CE;padding:10px 16px;border-radius:0;font-weight:600}
+.tab:hover{background:#43556B}
+.tab[aria-selected=true]{color:#fff;border-bottom-color:var(--amber)}
+.tab:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
+[hidden]{display:none!important}
+.detail td{background:#F6F7F9;white-space:normal;max-width:none;padding:8px 14px}
+.detail table{width:auto;background:#fff}
+.pos{color:var(--ok);font-weight:600}.neg{color:var(--bad);font-weight:600}
+.wait{background:var(--card);border:1px dashed var(--line);border-radius:var(--r);padding:28px;text-align:center;color:var(--mute);margin-bottom:14px}
+.wait b{display:block;color:var(--ink);font-size:16px;margin-bottom:6px}
+.wait code{background:#F6F7F9;padding:1px 5px;border-radius:4px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="title"></h1><small id="src">Connecting to Google Sheet…</small></div>
+  <div class="status">
+    <span class="pill load" id="pill"><i class="dot"></i><span id="pillTxt">Loading</span></span>
+    <span>Last updated: <b id="upd">never</b></span>
+    <label style="display:flex;gap:5px;align-items:center">Auto-refresh <select id="every" style="padding:3px;color:#111"><option value="15000">15 s</option><option value="30000">30 s</option><option value="60000" selected>60 s</option><option value="0">Off</option></select></label>
+    <button class="primary" id="refresh">Refresh data</button>
+  </div>
+</header>
+<nav class="tabs" role="tablist" aria-label="Dashboard tabs">
+  <button class="tab" role="tab" data-tab="irt" aria-selected="true">IRT Adjustments</button>
+  <button class="tab" role="tab" data-tab="sa" aria-selected="false">Store Adjustment</button>
+  <button class="tab" role="tab" data-tab="bp" aria-selected="false">BTO / CRET Pending</button>
+  <button class="tab" role="tab" data-tab="inf" aria-selected="false">INF</button>
+</nav>
+
+<!-- ======================= IRT ADJUSTMENTS ======================= -->
+<main id="viewIrt">
+  <div class="banner" id="banner" role="alert"></div>
+  <p class="note" id="iNote">Loading…</p>
+  <section class="filters" aria-label="IRT filters">
+    <label>Start date<input type="date" id="iFrom"></label>
+    <label>End date<input type="date" id="iTo"></label>
+    <label>Start time<input type="time" id="iFromT" value="00:00"></label>
+    <label>End time<input type="time" id="iToT" value="23:59"></label>
+    <div class="quick"><button data-q="today" data-v="i">Today</button><button data-q="yest" data-v="i">Yesterday</button><button data-q="7" data-v="i">Last 7 days</button><button data-q="30" data-v="i">Last 30 days</button><button id="iClear">Clear filters</button></div>
+    <label class="cityF">City<select id="iCity"></select></label>
+    <label>Store<select id="iStore"></select></label>
+    <label id="iToolL">Tool name<select id="iTool"></select></label>
+    <label>Process<select id="iProc"></select></label>
+    <label>Adjustment code<select id="iAdj"></select></label>
+  </section>
+  <div class="wait" id="iWait" hidden></div>
+  <div id="iBody">
+    <section class="kpis" id="iKpis"></section>
+    <section class="grid">
+      <div class="card"><h2>Daily trend</h2><div class="chart"><canvas id="cTrend"></canvas></div></div>
+      <div class="card"><h2>Top 10 by value <select id="iDim"></select></h2><div class="chart"><canvas id="cBar"></canvas></div></div>
+      <div class="card"><h2 id="iDistT">Records by process</h2><div class="chart"><canvas id="cDist"></canvas></div></div>
+    </section>
+    <section class="grid">
+      <div class="card"><h2 id="iGrpT">Process-wise performance</h2><div class="scroll" id="iGrpTbl"></div></div>
+      <div class="card"><h2>Largest adjustments (outliers)</h2><div class="scroll" id="iOutTbl"></div></div>
+    </section>
+    <section class="grid">
+      <div class="card"><h2>Store-wise performance</h2><div class="scroll" id="iStoreTbl"></div></div>
+      <div class="card cityF"><h2>City-wise performance</h2><div class="scroll" id="iCityTbl"></div></div>
+    </section>
+    <div class="card"><h2><span>Date-wise value <small id="iDwNote"></small></span></h2><div class="scroll" id="iDateTbl"></div></div>
+    <div class="card"><h2><span>ASIN details – value-wise <small id="iAsinInfo"></small></span><span><button id="iAsinMore">Show 50 more</button> <button id="iAsinTop">Show top 500</button> <button id="iAsinCsv">Export all ASINs CSV</button></span></h2>
+      <div class="chips" id="iChips"></div><div class="scroll"><table id="iAsinTbl"></table></div></div>
+    <div class="card"><h2><span>Records <small id="iCnt"></small></span><button id="iCsv">Export filtered CSV</button></h2>
+      <div class="tools"><input id="iQ" type="search" placeholder="Search store, ASIN, item, user, process…"></div>
+      <div class="scroll free"><table id="iTbl"></table></div>
+      <div class="pager"><span id="iPinfo"></span><span><button id="iPrev">Previous</button> <button id="iNext">Next</button></span></div></div>
+  </div>
+  <div class="card"><h2>Sheet tab status &amp; last update</h2><div class="scroll" id="srcTbl"></div></div>
+</main>
+
+<!-- ======================= STORE ADJUSTMENT ======================= -->
+<main id="viewSa" hidden>
+  <div class="banner" id="saBanner" role="alert"></div>
+  <p class="note" id="sNote">Loading…</p>
+  <p class="note"><b>Netting rule:</b> signed Quantity of the same ASIN is added together (e.g. -1 &amp; +1 = 0 · -2 &amp; +1 = 1 minus · -2 &amp; +3 = 1 plus). Net 0 means no real adjustment. Click any row to see its raw entries.</p>
+  <section class="filters" aria-label="Store Adjustment filters">
+    <label>Start date<input type="date" id="sFrom"></label>
+    <label>End date<input type="date" id="sTo"></label>
+    <div class="quick"><button data-q="today" data-v="s">Today</button><button data-q="yest" data-v="s">Yesterday</button><button data-q="7" data-v="s">Last 7 days</button><button data-q="30" data-v="s">Last 30 days</button><button id="sClear">Clear filters</button></div>
+    <label class="cityF">City<select id="sCity"></select></label>
+    <label>Store<select id="sStore"></select></label>
+    <label>User<select id="sUser"></select></label>
+    <label>Process<select id="sProc"></select></label>
+    <label>Net per<select id="sMode"><option value="asin">ASIN + day (all locations)</option><option value="loc">ASIN + location + day</option></select></label>
+    <label>Show<select id="sRes"><option value="nz">Plus &amp; Minus (hide zero)</option><option value="all">All incl. zero</option><option value="plus">Plus only</option><option value="minus">Minus only</option><option value="zero">Zero only</option></select></label>
+  </section>
+  <div class="wait" id="sWait" hidden></div>
+  <div id="sBody">
+    <section class="kpis" id="sKpis"></section>
+    <section class="grid">
+      <div class="card"><h2>Daily net units (plus above, minus below)</h2><div class="chart"><canvas id="cSaTrend"></canvas></div></div>
+      <div class="card"><h2>Net result (groups)</h2><div class="chart"><canvas id="cSaRes"></canvas></div></div>
+      <div class="card"><h2>Top 10 ASINs by net minus <select id="sTopBy"><option value="units">units</option><option value="val">value</option></select></h2><div class="chart"><canvas id="cSaTop"></canvas></div></div>
+    </section>
+    <section class="grid">
+      <div class="card"><h2>Store-wise (after netting)</h2><div class="scroll" id="sStoreTbl"></div></div>
+      <div class="card"><h2>User-wise (raw entries, before netting)</h2><div class="scroll" id="sUserTbl"></div></div>
+    </section>
+    <div class="card"><h2>Date-wise (after netting)</h2><div class="scroll" id="sDateTbl"></div></div>
+    <div class="card"><h2><span>Product-wise net &amp; cost (ASIN) <small id="sPInfo"></small></span><span><button id="sPMore">Show 50 more</button> <button id="sPCsv">Export product-wise CSV</button></span></h2>
+      <p class="note" id="sCostNote"></p><div class="scroll"><table id="sPTbl"></table></div></div>
+    <div class="card"><h2><span>Net adjustments by ASIN <small id="sCnt"></small></span><span><button id="sCsv">Export net CSV</button> <button id="sRawCsv">Export raw entries CSV</button></span></h2>
+      <div class="tools"><input id="sQ" type="search" placeholder="Search ASIN, item, location, user…"></div>
+      <div class="scroll free"><table id="sTbl"></table></div>
+      <div class="pager"><span id="sPinfo"></span><span><button id="sPrev">Previous</button> <button id="sNext">Next</button></span></div></div>
+  </div>
+</main>
+
+<!-- ======================= BTO / CRET PENDING ======================= -->
+<main id="viewBp" hidden>
+  <div class="banner" id="bpBanner" role="alert"></div>
+  <p class="note" id="bNote">Loading…</p>
+  <p class="note"><b>Logic:</b> every row of the bto_returned_items tab is a returned item; sum of <b>count</b> = total units returned. An item is <b>added back</b> when the STORE ADJUSTMENT tab has a plus quantity at location CRET001 for the same store + ASIN; otherwise it is <b>not added back</b>. One unit added in CRET001 covers one returned unit (oldest return first), so a unit is never counted twice.</p>
+  <section class="filters" aria-label="BTO / CRET filters">
+    <label>Return date from<input type="date" id="bFrom"></label>
+    <label>Return date to<input type="date" id="bTo"></label>
+    <div class="quick"><button data-q="today" data-v="b">Today</button><button data-q="yest" data-v="b">Yesterday</button><button data-q="7" data-v="b">Last 7 days</button><button data-q="30" data-v="b">Last 30 days</button><button id="bClear">Clear filters</button></div>
+    <label class="cityF">City<select id="bCity"></select></label>
+    <label>Store<select id="bStore"></select></label>
+    <label>Orders<select id="bStatus"><option value="pending">Not fully added back</option><option value="">All orders</option><option value="done">Fully added back</option></select></label>
+    <label>ASIN table<select id="bMode"><option value="pending">Not added back ASINs only</option><option value="all">All ASINs</option></select></label>
+    <label>Search<input id="bQ" type="search" placeholder="Order id, ASIN, item…"></label>
+  </section>
+  <div class="wait" id="bWait" hidden></div>
+  <div id="bBody">
+    <section class="kpis" id="bKpis"></section>
+    <section class="grid">
+      <div class="card"><h2>Added back vs not added back units by store</h2><div class="chart"><canvas id="cBpStore"></canvas></div></div>
+      <div class="card"><h2>Store-wise</h2><div class="scroll" id="bStoreTbl"></div></div>
+    </section>
+    <div class="card"><h2>Date-wise (by return date)</h2><div class="scroll" id="bDateTbl"></div></div>
+    <div class="card"><h2><span>ASIN-wise <small id="bAsinCnt"></small></span><button id="bAsinCsv">Export ASIN CSV</button></h2><div class="scroll" id="bAsinTbl"></div></div>
+    <div class="card"><h2><span>Order-wise <small id="bCnt"></small></span><button id="bCsv">Export orders CSV</button></h2>
+      <div class="scroll free"><table id="bTbl"></table></div>
+      <div class="pager"><span id="bPinfo"></span><span><button id="bPrev">Previous</button> <button id="bNext">Next</button></span></div></div>
+  </div>
+</main>
+
+<!-- ======================= INF ======================= -->
+<main id="viewInf" hidden>
+  <div class="banner" id="infBanner" role="alert"></div>
+  <p class="note" id="nNote">Loading…</p>
+  <p class="note"><b>Logic:</b> only rows with city <b id="nCityLbl"></b> from the INF user wise tab are used. <b>INF count</b> = sum of <b>quantity</b>. <b>INF price</b> = quantity × MRP, with MRP looked up by ASIN in the PRICES tab; an ASIN missing from that tab shows – and adds 0 to the totals. Click a user in the user-wise table to see only that user's raw rows; click again to clear.</p>
+  <section class="filters" aria-label="INF filters">
+    <label>Start date<input type="date" id="nFrom"></label>
+    <label>End date<input type="date" id="nTo"></label>
+    <div class="quick"><button data-q="today" data-v="n">Today</button><button data-q="yest" data-v="n">Yesterday</button><button data-q="7" data-v="n">Last 7 days</button><button data-q="30" data-v="n">Last 30 days</button><button id="nClear">Clear filters</button></div>
+    <label>Area<select id="nArea"></select></label>
+    <label>Store<select id="nStore"></select></label>
+    <label>User<select id="nUser"></select></label>
+    <label id="nProcL">Process<select id="nProc"></select></label>
+  </section>
+  <div class="wait" id="nWait" hidden></div>
+  <div id="nBody">
+    <section class="kpis" id="nKpis"></section>
+    <section class="grid">
+      <div class="card"><h2>Date-wise INF count</h2><div class="chart"><canvas id="cInfDay"></canvas></div></div>
+      <div class="card"><h2>Top 10 users by INF count</h2><div class="chart"><canvas id="cInfUser"></canvas></div></div>
+      <div class="card"><h2>INF count by store</h2><div class="chart"><canvas id="cInfStore"></canvas></div></div>
+    </section>
+    <section class="grid">
+      <div class="card"><h2>Date-wise INF count</h2><div class="scroll" id="nDateTbl"></div></div>
+      <div class="card"><h2>Store-wise INF count</h2><div class="scroll" id="nStoreTbl"></div></div>
+    </section>
+    <div class="card"><h2><span>User-wise INF count <small id="nUserCnt"></small></span><button id="nUserCsv">Export user-wise CSV</button></h2><div class="scroll"><table id="nUserTbl"></table></div></div>
+    <div class="card"><h2><span>ASIN-wise INF count <small id="nAsinCnt"></small></span><span><button id="nAsinMore">Show 50 more</button> <button id="nAsinCsv">Export ASIN CSV</button></span></h2><div class="scroll" id="nAsinTbl"></div></div>
+    <div class="card"><h2><span>Raw data (user-wise) <small id="nCnt"></small></span><button id="nCsv">Export raw data CSV</button></h2>
+      <div class="tools"><input id="nQ" type="search" placeholder="Search user, store, ASIN, item, location…"></div>
+      <div class="scroll free"><table id="nTbl"></table></div>
+      <div class="pager"><span id="nPinfo"></span><span><button id="nPrev">Previous</button> <button id="nNext">Next</button></span></div></div>
+  </div>
+</main>
+
+<script>
+'use strict';
+/* ====================== CONFIGURATION ======================
+   One Google Sheet per region, one tab per data set. Each tab is addressed by its gid (the number after "gid=" in the tab's URL),
+   so renaming a tab does not break the dashboard. The sheet must be shared as "Anyone with the link: Viewer". */
+const CFG = {
+  "title": "IRT Operations Dashboard – Bangalore",
+  "slug": "bangalore",
+  "sheetId": "1n_twDIFDMymdLWieJxBEFf7ETT7M3RI1FogYMxQscAM",
+  "gid": {
+    "irt": "0",
+    "sa": "1258925127",
+    "bto": "1008745213",
+    "inf": "401349459",
+    "price": "461847295"   /* <-- gid of the PRICES tab (columns: asin, mrp). Open that tab and copy the number after "gid=" in the address bar. */
+  },
+  "priceSheetId": ""       /* leave blank if the PRICES tab is in the same Google Sheet; otherwise put that other sheet's ID here */
+};
+CFG.every = 60000; CFG.timeout = 60000; CFG.probeTimeout = 25000; CFG.bigTimeout = 180000; CFG.retry = 300000; CFG.page = 25; CFG.cretBin = 'CRET001'; CFG.infCity = 'BLR';
+const TABS = [['irt','IRT RAW DATA'],['sa','STORE ADJUSTMENT'],['bto','BTO RETURNED ITEMS'],['inf','INF user wise'],['price','PRICES']];
+
+/* Column aliases. Headers are matched after lower-casing and removing spaces / symbols, so "Total Cost ($)", "total_cost" and "totalCost" are the same. */
+const AL_IRT = { date:['eventday','eventdate'], time:['eventtime'], store:['store','siteid','warehouseid'], city:['city'], qty:['quantity'], cost:['totalcost'], cpu:['unitcost','costperunit'],
+  id:['eventid'], proc:['process'], tool:['toolname'], adj:['adjustmentcode'], gl:['glproductgroup','gltype'], cat:['glcategory'], ptype:['producttype'], user:['eventuser','user'],
+  asin:['asin'], item:['itemname','producttitle'], loc:['locationid'] };
+const AL_SA = { store:['warehouseid','store','siteid'], city:['city'], date:['timestamp','eventtime','eventday','eventdate','eventtimestampms'], loc:['locationid'], asin:['asin'], item:['producttitle','itemname'],
+  user:['user','eventuser'], qty:['quantity','deltaquantity'], newq:['newtotalquantity'], proc:['process'], ref:['referenceidvalue','referenceid'], cpu:['unitcost','costperunit'] };
+const AL_BTO = { date:['date'], store:['storename','reportstore','store','warehouseid','siteid'], sub:['subtype'], id:['orderid'], iid:['itemid'], asin:['asin'], item:['description','producttitle','itemname'],
+  qty:['count','quantity'], ret:['itemcreatedat','returnedtime','returntime'] };
+const AL_INF = { city:['city'], area:['area'], store:['clientcode','store','warehouseid','siteid'], date:['date'], time:['timestamp','eventtime'], ref:['referenceidvalue','referenceid'], amz:['amzusername'], user:['username','user'],
+  proc:['process'], loc:['locationid'], asin:['asin'], item:['producttitle','itemname','description'], qty:['quantity'], newq:['newtotalquantity'] };
+const AL_PRICE = { asin:['asin'], mrp:['mrp','price','sellingprice','unitprice'] };
+const LBL = { proc:'Process', tool:'Tool name', adj:'Adjustment code', cat:'GL category', ptype:'Product type', user:'User', store:'Store', city:'City', asin:'ASIN', loc:'Location' };
+const COL = ['#FF9900','#232F3E','#2A7F8E','#B86E00','#6B8FB5','#8C5A9E','#7A9E3E','#C2453A','#999'];
+const GREEN = '#1A7F4B', RED = '#B3261E';
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const fmt = n => Number(n).toLocaleString('en-IN',{maximumFractionDigits:0});
+const fmt2 = n => Number(n).toLocaleString('en-IN',{maximumFractionDigits:2});
+const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2 = n => String(n).padStart(2,'0');
+const dmy = d => d ? `${p2(d.getDate())}-${p2(d.getMonth()+1)}-${d.getFullYear()}` : '';
+const iso = d => `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
+const hm = d => d ? p2(d.getHours()) + ':' + p2(d.getMinutes()) : '';
+const isoToDmy = k => k.slice(8,10) + '-' + k.slice(5,7) + '-' + k.slice(0,4);
+const norm = h => String(h ?? '').toLowerCase().replace(/\(.*?\)/g,'').replace(/[^a-z0-9]/g,'');
+const num = v => typeof v === 'number' ? v : (v == null || v === '' ? NaN : parseFloat(String(v).replace(/[^0-9.\-]/g,'')));
+const sign = n => n > 0 ? '+' + fmt(n) : fmt(n);
+const signV = n => (n > 0 ? '+' : '') + fmt2(n);
+const cls = n => n > 0 ? 'pos' : n < 0 ? 'neg' : '';
+const uniq = (a,k) => [...new Set(a.map(r=>r[k]).filter(Boolean))].sort();
+const sum = (a,f) => a.reduce((s,x)=>s+f(x),0);
+const cut = (s,n) => { s = String(s ?? ''); return s.length > n ? s.slice(0,n-2) + '…' : s; };
+const EMPTY = '<div class="empty">No records match the current filters.</div>';
+const MON = { jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11 };
+function parseDate(v){
+  if(v == null || v === '') return null;
+  if(v instanceof Date) return v;
+  if(typeof v === 'number'){ if(v > 1e11) return new Date(v); return (v > 20000 && v < 80000) ? new Date(1899,11,30+Math.floor(v), 0, Math.round((v%1)*1440)) : null; }
+  const s = String(v).trim(); let m;
+  if((m = s.match(/^Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+)(?:,(\d+))?)?/))) return new Date(+m[1],+m[2],+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0));
+  if((m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?)?/))) return new Date(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0));
+  if((m = s.match(/^([A-Za-z]{3,9})\.? (\d{1,2}),? (\d{4})(?:,? +(\d{1,2}):(\d{2})(?::(\d{2}))? *([AaPp][Mm])?)?/)) && (m[1].slice(0,3).toLowerCase() in MON)){   /* "November 27, 2026, 10:15 AM" */
+    let h = +(m[4]||0); const ap = (m[7]||'').toLowerCase(); if(ap === 'pm' && h < 12) h += 12; if(ap === 'am' && h === 12) h = 0;
+    return new Date(+m[3], MON[m[1].slice(0,3).toLowerCase()], +m[2], h, +(m[5]||0), +(m[6]||0)); }
+  if((m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})(?:[ ,]+(\d{1,2}):(\d{2}))?/))){ const a = +m[1], b = +m[2], mdy = a <= 12 && b > 12; return new Date(+m[3], (mdy?a:b)-1, mdy?b:a, +(m[4]||0), +(m[5]||0)); }  /* D/M/Y unless clearly M/D/Y */
+  if(/^\d{12,13}$/.test(s)) return new Date(+s);
+  return null;
+}
+function maxDate(recs){ let mx = -Infinity; for(const x of recs){ if(x.d){ const t = +x.d; if(t > mx) mx = t; } } return mx > -Infinity ? new Date(mx) : null; }
+function minDate(recs){ let mn = Infinity; for(const x of recs){ if(x.d){ const t = +x.d; if(t < mn) mn = t; } } return mn < Infinity ? new Date(mn) : null; }
+function fillSelect(sel, vals, all){ const cur = sel.value; sel.innerHTML = `<option value="">${all}</option>` + vals.map(v=>`<option>${esc(v)}</option>`).join(''); sel.value = vals.includes(cur) ? cur : ''; }
+function T(heads, rows){ return rows.length ? '<table><thead><tr>' + heads.map((h,i)=>`<th class="${i?'n':''}">${h}</th>`).join('') + '</tr></thead><tbody>' + rows.map(r=>'<tr>' + r.map((c,i)=>`<td${i?' class="n"':''}>${c}</td>`).join('') + '</tr>').join('') + '</tbody></table>' : EMPTY; }
+function download(name, head, lines){
+  const cell = v => '"' + String(v ?? '').replace(/"/g,'""') + '"';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + [head.map(cell).join(',')].concat(lines.map(l=>l.map(cell).join(','))).join('\n')],{type:'text/csv'}));
+  a.download = CFG.slug + '-' + name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+}
+const charts = {};
+function chart(id, cfg, empty){
+  const cv = $(id), box = cv.parentElement; let e = box.querySelector('.empty');
+  if(charts[id]){ charts[id].destroy(); delete charts[id]; }
+  if(empty){ if(!e){ e = document.createElement('div'); e.className = 'empty'; e.textContent = 'No records match the current filters.'; box.appendChild(e); } cv.style.display = 'none'; return; }
+  if(e) e.remove(); cv.style.display = '';
+  if(typeof Chart === 'undefined') return;
+  charts[id] = new Chart(cv, { ...cfg, options:{ responsive:true, maintainAspectRatio:false, animation:false, ...cfg.options } });
+}
+function banner(id, msg, warn){ const b = $(id); if(!msg){ b.className = 'banner'; return; } b.textContent = msg; b.className = 'banner show' + (warn ? ' warn' : ''); }
+function quickRange(q){ const t = new Date(); t.setHours(0,0,0,0); let a = t, b = t;
+  if(q==='yest') a = b = new Date(t.getFullYear(),t.getMonth(),t.getDate()-1); else if(q==='7') a = new Date(t.getFullYear(),t.getMonth(),t.getDate()-6); else if(q==='30') a = new Date(t.getFullYear(),t.getMonth(),t.getDate()-29);
+  return [iso(a), iso(b)]; }
+function pager(state, rows, pre){ const pages = Math.max(1, Math.ceil(rows.length / CFG.page)); state.page = Math.min(Math.max(state.page,0), pages-1);
+  $(pre+'Pinfo').textContent = `Page ${state.page+1} of ${pages}`; $(pre+'Prev').disabled = state.page <= 0; $(pre+'Next').disabled = state.page >= pages-1;
+  return rows.slice(state.page*CFG.page, (state.page+1)*CFG.page); }
+function sortRows(rows, k, dir, val){ return rows.sort((a,b)=>{ const x = val(a,k), y = val(b,k); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))) * dir; }); }
+
+/* ---------- Google Sheet fetch (gviz JSONP, no API key) ---------- */
+function requestGviz(key, tq, timeout){
+  const wait = timeout || CFG.timeout;
+  return new Promise((resolve, reject) => {
+    const cb = '__cb_' + key + '_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+    const script = document.createElement('script'); let done = false;
+    const cleanup = () => { if(done) return; done = true; clearTimeout(timer); delete window[cb]; script.remove(); };
+    const timer = setTimeout(() => { cleanup(); reject(new Error('No response in ' + wait/1000 + 's. Either the sheet is not shared as "Anyone with the link: Viewer", or this tab has too many rows for Google to serve.')); }, wait);
+    window[cb] = data => { cleanup(); resolve(data); };
+    script.onerror = () => { cleanup(); reject(new Error('Google could not provide this tab. Check sharing, sheet ID and gid. A tab with several lakh rows also fails this way.')); };
+    const params = new URLSearchParams({ tqx:'out:json;responseHandler:' + cb, gid:CFG.gid[key], headers:'1', _:String(Date.now()) });
+    if(tq) params.set('tq', tq);
+    script.src = `https://docs.google.com/spreadsheets/d/${(key === 'price' && CFG.priceSheetId) || CFG.sheetId}/gviz/tq?${params}`; script.async = true; document.head.appendChild(script);
+  });
+}
+/* Turns a gviz table into { F:{field:index}, rows:[[...]], heads:[...] }. Returns rows:[] for an empty tab. */
+function readTable(data, aliases){
+  if(data && data.status === 'error'){ const m = (data.errors||[]).map(e=>e.detailed_message||e.message).join('; ');
+    throw new Error(/ACCESS_DENIED|not publicly/i.test(m) ? 'Sheet is not shared publicly. Set sharing to "Anyone with the link: Viewer".' : 'Google reported: ' + m); }
+  if(!data || !data.table || !data.table.cols) throw new Error('Google returned no table. Check the gid for this tab.');
+  let heads = data.table.cols.map(c => (c.label||'').trim());
+  let rows = data.table.rows.map(r => (r.c||[]).map(c => c ? c.v : null)).filter(r => r.some(v => v != null && v !== ''));
+  const known = new Set([].concat(...Object.values(aliases)));
+  if(!heads.some(h => known.has(norm(h))) && rows.length && rows[0].some(v => known.has(norm(v)))) heads = rows.shift().map(x => String(x ?? '').trim());   /* header row came back as data */
+  const idx = {}, F = {}; heads.forEach((h,i) => { const k = norm(h); if(k && !(k in idx)) idx[k] = i; });
+  for(const k in aliases){ const hit = aliases[k].find(a => a in idx); if(hit) F[k] = idx[hit]; }
+  return { F, rows, heads };
+}
+function need(t, keys, tab){ const miss = keys.filter(k => !(k in t.F)); if(t.rows.length && miss.length) throw new Error(tab + ' tab: missing column(s) ' + miss.join(', ') + '. Headers found: ' + t.heads.filter(Boolean).join(', ')); }
+function sig(d){ if(d && d.sig && d.table) return 'g' + d.sig + ':' + d.table.rows.length;
+  const t = JSON.stringify(d && d.table ? d.table.rows : d); let h = t.length; for(let i=0;i<t.length;i+=7) h = (h*31 + t.charCodeAt(i))|0; return (d && d.sig || '') + ':' + t.length + ':' + h; }
+
+/* ---------- state ---------- */
+const S = { src:{}, irt:[], sa:[], items:[], inf:[], price:new Map(), cityOf:new Map(), cm:null, loaded:false };
+TABS.forEach(([k]) => S.src[k] = { ok:false, err:'', rows:0, sig:null, fetched:null, latest:null, empty:false, busy:false, failAt:0, count:null });
+const I = { sort:{k:'d',dir:-1}, page:0, aLimit:50, aKey:'', rows:[], asinAll:[], gk:'proc' };
+const A = { sort:{k:'abs',dir:-1}, page:0, pLimit:50, open:new Set(), rows:[], groups:[], raw:[], prodAll:[] };
+const B = { page:0, rows:[], orderRows:[], asinRows:[] };
+const N = { sort:{k:'d',dir:-1}, page:0, aLimit:50, rows:[], users:[], asins:[] };
+const cleanLoc = v => String(v ?? '').trim().replace(/^bin:/i,'');
+const txt = (r,F,k) => k in F ? String(r[F[k]] ?? '').trim() : '';
+
+/* ---------- builders ---------- */
+function buildIrt(t){
+  need(t, ['store','asin','qty'], 'IRT RAW DATA'); if(!('date' in t.F) && !('time' in t.F) && t.rows.length) need(t, ['date'], 'IRT RAW DATA');
+  const F = t.F, seen = new Map(), out = [];
+  t.rows.forEach((r,i) => {
+    const dt = 'time' in F ? parseDate(r[F.time]) : null, dd = 'date' in F ? parseDate(r[F.date]) : null, d = dt || dd;
+    const q = num(r[F.qty]), c = 'cost' in F ? num(r[F.cost]) : NaN, u = 'cpu' in F ? num(r[F.cpu]) : NaN;
+    const qty = isFinite(q) ? q : 0, val = isFinite(c) ? Math.abs(c) : (isFinite(u) ? Math.abs(qty*u) : 0);
+    const rec = { d, day:d?iso(d):'', ds:dmy(d), time:dt?hm(dt):'', store:txt(r,F,'store')||'(blank)', city:txt(r,F,'city'), qty, val,
+      cpu: isFinite(u) && u > 0 ? Math.abs(u) : (qty && val ? val/Math.abs(qty) : null), id:txt(r,F,'id'), loc:cleanLoc('loc' in F ? r[F.loc] : ''), n:i };
+    for(const k of ['proc','tool','adj','gl','cat','ptype','user','asin','item']) rec[k] = txt(r,F,k);
+    if(rec.id) seen.set(rec.id, rec); else out.push(rec);            /* de-duplicate repeated event ids */
+  });
+  let recs = out.concat([...seen.values()]);
+  /* A same-store, same-day ASIN whose signed quantities net to exactly zero is a reversal, not a real adjustment: drop the whole group. */
+  const net = new Map(), key = r => r.store + '\u0001' + r.day + '\u0001' + r.asin;
+  for(const r of recs){ if(r.day && r.asin) net.set(key(r), (net.get(key(r))||0) + r.qty); }
+  recs = recs.filter(r => !r.day || !r.asin || Math.abs(net.get(key(r))||0) > 1e-9);
+  return recs;
+}
+function buildSa(t){
+  need(t, ['date','asin','qty'], 'STORE ADJUSTMENT');
+  const F = t.F, recs = [];
+  t.rows.forEach((r,i) => { const asin = txt(r,F,'asin'); if(!asin) return;
+    const d = parseDate(r[F.date]), q = num(r[F.qty]), nq = 'newq' in F ? num(r[F.newq]) : NaN, u = 'cpu' in F ? num(r[F.cpu]) : NaN;
+    recs.push({ d, day:d?iso(d):'', ds:dmy(d), time:hm(d), store:txt(r,F,'store')||'(blank)', city:txt(r,F,'city'), loc:cleanLoc('loc' in F ? r[F.loc] : '')||'(blank)', asin, item:txt(r,F,'item'),
+      user:txt(r,F,'user')||'(none)', qty:isFinite(q)?q:0, newq:isFinite(nq)?nq:'', proc:txt(r,F,'proc')||'(blank)', ref:txt(r,F,'ref'), cpu:isFinite(u)&&u>0?Math.abs(u):null, n:i }); });
+  return recs;
+}
+const orderKey = v => { const m = String(v ?? '').match(/\d{3}-\d{7}-\d{7}/); return m ? m[0] : String(v ?? '').trim(); };
+/* bto_returned_items: one row per returned item line. Units returned = count. Repeated itemId rows are counted once. */
+function buildBto(t){
+  need(t, ['id','asin','qty'], 'BTO RETURNED ITEMS'); const F = t.F, seen = new Set(), out = [];
+  t.rows.forEach((r,i) => { const id = txt(r,F,'id'), asin = txt(r,F,'asin'), q = num(r[F.qty]); if(!id || !asin || !(q > 0)) return;
+    const iid = txt(r,F,'iid'); if(iid){ if(seen.has(iid)) return; seen.add(iid); }
+    const rt = 'ret' in F ? parseDate(r[F.ret]) : null, dd = 'date' in F ? parseDate(r[F.date]) : null, d = dd || rt;
+    out.push({ d: rt || dd, day: d ? iso(d) : '', ds: dmy(d), ret: rt ? hm(rt) : '', ts: rt ? +rt : (dd ? +dd : 0), store: txt(r,F,'store')||'(blank)', city:'', sub: txt(r,F,'sub'),
+      id, key: orderKey(id), asin, item: txt(r,F,'item'), qty: q, n: i }); });
+  return out;
+}
+/* INF user wise: one row per INF pick. Only rows of CFG.infCity are kept. INF count = quantity. The timestamp is shown exactly as written in the sheet. */
+function buildInf(t){
+  need(t, ['qty'], 'INF USER WISE'); if(!('date' in t.F) && !('time' in t.F) && t.rows.length) need(t, ['date'], 'INF USER WISE');
+  const F = t.F, out = [], want = CFG.infCity.toUpperCase();
+  t.rows.forEach((r,i) => { const city = txt(r,F,'city'); if('city' in F && city.toUpperCase() !== want) return;
+    const q = num(r[F.qty]); if(!isFinite(q)) return;
+    const tm = 'time' in F ? parseDate(r[F.time]) : null, dd = 'date' in F ? parseDate(r[F.date]) : null, day = dd || tm, nq = 'newq' in F ? num(r[F.newq]) : NaN;
+    const amz = txt(r,F,'amz'), name = txt(r,F,'user');
+    out.push({ d: tm || dd, day: day ? iso(day) : '', ds: dmy(day), time: tm ? hm(tm) : '', city, area: txt(r,F,'area'), store: txt(r,F,'store')||'(blank)', amz, name, user: name || amz || '(none)', uid: amz || name || '(none)',
+      proc: txt(r,F,'proc'), loc: cleanLoc('loc' in F ? r[F.loc] : ''), asin: txt(r,F,'asin'), item: txt(r,F,'item'), ref: txt(r,F,'ref'), qty: q, newq: isFinite(nq) ? nq : '', n: i }); });
+  return out;
+}
+/* PRICES: one row per ASIN with its MRP. ASINs are matched upper-cased; an all-digit ASIN that lost its leading zeros in the sheet is padded back to 10 characters. */
+const pk = v => { const s = String(v ?? '').trim().toUpperCase(); return /^\d{1,9}$/.test(s) ? s.padStart(10,'0') : s; };
+function buildPrice(t){
+  need(t, ['asin','mrp'], 'PRICES'); const F = t.F, m = new Map();
+  t.rows.forEach(r => { const a = pk(r[F.asin]), v = num(r[F.mrp]); if(a && isFinite(v)) m.set(a, v); });
+  return m;
+}
+const BUILD = { irt:[AL_IRT, buildIrt, 'irt'], sa:[AL_SA, buildSa, 'sa'], bto:[AL_BTO, buildBto, 'items'], inf:[AL_INF, buildInf, 'inf'], price:[AL_PRICE, buildPrice, 'price'] };
+
+/* ---------- load ----------
+   Each tab loads on its own and the screen is drawn as soon as that tab arrives, so one slow tab never holds up the others.
+   The large tab (STORE ADJUSTMENT) is downloaded again only when their row count changes: a tiny "select count(A)"
+   request is sent first. The Refresh button always downloads everything again. */
+const BIG = { sa:true, price:true };   /* PRICES is re-downloaded when its row count changes; press Refresh data after editing an MRP */
+/* Google does NOT report an unknown gid: it silently returns the first tab (IRT RAW DATA) instead. Catch that here. */
+function wrongTab(heads, key){
+  if(key === 'irt') return; const hs = new Set(heads.map(norm));
+  if(hs.has('eventid') && hs.has('adjustmentcode')) throw new Error('The gid set for ' + TABS.find(x=>x[0]===key)[1] + ' (' + CFG.gid[key] + ') does not exist in this Google Sheet, so Google returned the IRT RAW DATA tab instead. Open that tab in the sheet, copy the number after "gid=" in the address bar and put it in CFG.gid.' + key + '.');
+}
+/* STORE ADJUSTMENT can have lakhs of rows: download only the columns the dashboard uses, and the product title once per ASIN instead of on every row. */
+async function fetchSa(){
+  const head = await requestGviz('sa', 'select * limit 1', CFG.probeTimeout);
+  if(!head || head.status === 'error' || !head.table) return { data: head };
+  const t = readTable(head, AL_SA); wrongTab(t.heads, 'sa');
+  const id = k => (k in t.F && head.table.cols[t.F[k]]) ? head.table.cols[t.F[k]].id : null;
+  const keep = ['store','city','date','loc','asin','user','qty','newq','proc','ref','cpu'].map(id).filter(Boolean);
+  if(!id('asin') || !id('item') || !id('qty') || !id('date')) return { data: await requestGviz('sa', null, CFG.bigTimeout) };
+  const [data, tt] = await Promise.all([
+    requestGviz('sa', 'select ' + keep.join(','), CFG.bigTimeout),
+    requestGviz('sa', 'select ' + id('asin') + ', max(' + id('item') + ') group by ' + id('asin'), CFG.bigTimeout).catch(() => null) ]);
+  const titles = new Map();
+  if(tt && tt.status !== 'error' && tt.table) tt.table.rows.forEach(r => { const c = r.c || []; if(c[0] && c[0].v != null && c[1] && c[1].v != null) titles.set(String(c[0].v).trim(), String(c[1].v).trim()); });
+  return { data, titles };
+}
+/* PRICES is downloaded as plain CSV, not through gviz: its ASIN column mixes text ASINs (B0...) with all-digit ASINs stored as numbers,
+   and gviz keeps only one type per column and blanks the rest. CSV gives every cell exactly as shown in the sheet. gviz is only the fallback. */
+function parseCsv(text){
+  const rows = []; let row = [], cur = '', q = false;
+  for(let i = 0; i < text.length; i++){ const ch = text[i];
+    if(q){ if(ch === '"'){ if(text[i+1] === '"'){ cur += '"'; i++; } else q = false; } else cur += ch; }
+    else if(ch === '"') q = true; else if(ch === ','){ row.push(cur); cur = ''; }
+    else if(ch === '\n'){ row.push(cur); rows.push(row); row = []; cur = ''; } else if(ch !== '\r') cur += ch; }
+  if(cur !== '' || row.length){ row.push(cur); rows.push(row); }
+  return rows;
+}
+async function fetchPrice(){
+  try{
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, tm = ctl ? setTimeout(() => ctl.abort(), CFG.bigTimeout) : 0;
+    let text;
+    try{ const r = await fetch(`https://docs.google.com/spreadsheets/d/${CFG.priceSheetId || CFG.sheetId}/export?format=csv&gid=${encodeURIComponent(CFG.gid.price)}&_=${Date.now()}`, ctl ? { signal: ctl.signal } : undefined);
+      if(!r.ok) throw new Error('HTTP ' + r.status); text = await r.text(); } finally{ clearTimeout(tm); }
+    if(/^\s*</.test(text)) throw new Error('not CSV');
+    const rows = parseCsv(text); if(!rows.length) throw new Error('empty CSV');
+    return { status:'ok', via:'csv', table:{ cols: rows[0].map(h => ({ label:h })), rows: rows.slice(1).map(r => ({ c: r.map(v => ({ v: v === '' ? null : v })) })) } };
+  }catch(e){ console.warn('[dashboard] PRICES CSV download failed, using gviz instead:', e); return requestGviz('price', null, CFG.bigTimeout); }
+}
+async function loadOne(key, force){
+  const s = S.src[key], [al, build, slot] = BUILD[key];
+  if(!CFG.gid[key]){ s.ok = false; s.err = 'CFG.gid.' + key + ' is blank. Open the tab in the Google Sheet, copy the number after "gid=" in the address bar and put it in CFG.gid.' + key + '.'; return false; }
+  if(s.busy) return false;                                                               /* earlier request for this tab is still running */
+  if(!force && !s.sig && s.failAt && Date.now() - s.failAt < CFG.retry) return false;    /* a tab that has never loaded is retried every 5 minutes, not every cycle */
+  s.busy = true;
+  try{
+    let count = null;
+    if(BIG[key]){
+      const p = await requestGviz(key, key === 'price' ? 'select count(B)' : 'select count(A)', CFG.probeTimeout);
+      if(p && p.status !== 'error' && p.table){ const r0 = p.table.rows[0]; count = r0 && r0.c && r0.c[0] && r0.c[0].v != null ? r0.c[0].v : 0; }
+      if(count != null && !force && s.ok && count === s.count){ s.fetched = new Date(); return false; }
+    }
+    const got = key === 'sa' ? await fetchSa() : key === 'price' ? { data: await fetchPrice() } : { data: await requestGviz(key, null, BIG[key] ? CFG.bigTimeout : CFG.timeout) };
+    const data = got.data, sg = sig(data); s.fetched = new Date();
+    if(sg === s.sig && s.ok){ s.count = count; return false; }
+    const t = readTable(data, al); wrongTab(t.heads, key); const recs = build(t);
+    if(got.titles) recs.forEach(r => { if(!r.item) r.item = got.titles.get(r.asin) || ''; });
+    S[slot] = recs; s.rows = t.rows.length; s.empty = !t.rows.length; s.sig = sg; s.count = count; s.ok = true; s.err = ''; s.failAt = 0; s.latest = Array.isArray(recs) ? maxDate(recs) : null;
+    return true;
+  }catch(e){ s.ok = false; s.err = e.message || String(e); s.failAt = Date.now(); console.error('[dashboard] ' + key + ' failed:', e); return false; }
+  finally{ s.busy = false; }
+}
+function applyData(){
+  S.cm = null; S.cityOf = new Map(); S.irt.forEach(r => { if(r.city && !S.cityOf.has(r.store)) S.cityOf.set(r.store, r.city); });
+  const city = r => { if(!r.city) r.city = S.cityOf.get(r.store) || ''; };
+  S.sa.forEach(city); S.items.forEach(city);
+  S.inf.forEach(r => { const m = r.asin ? S.price.get(pk(r.asin)) : undefined; r.mrp = m == null ? null : m; r.amt = m == null ? null : r.qty * m; });   /* INF price = quantity x MRP */
+  S.loaded = true; initFilters(); renderAll();
+}
+function showStatus(){
+  const pending = TABS.filter(([k]) => S.src[k].busy).length, okN = TABS.filter(([k]) => S.src[k].ok).length;
+  if(okN) $('upd').textContent = dmy(new Date()) + ' ' + new Date().toLocaleTimeString('en-GB');
+  $('src').textContent = `${okN} of ${TABS.length} sheet tabs connected · ${fmt(S.src.irt.rows)} IRT rows · ${fmt(S.src.sa.rows)} store adjustment rows · ${fmt(S.src.bto.rows)} BTO returned item rows · ${fmt(S.inf.length)} INF rows`;
+  $('pill').className = 'pill ' + (pending && okN < TABS.length ? 'load' : okN ? 'ok' : 'err');
+  $('pillTxt').textContent = pending && okN < TABS.length ? `Loading (${okN}/${TABS.length} tabs ready)` : okN === TABS.length ? `Connected (${okN}/${TABS.length} tabs)` : okN ? `${okN} of ${TABS.length} tabs connected` : 'Connection error';
+  const msg = k => S.src[k].ok || S.src[k].busy ? '' : 'Could not load ' + TABS.find(x=>x[0]===k)[1] + ': ' + S.src[k].err;
+  banner('banner', msg('irt')); banner('saBanner', msg('sa')); banner('bpBanner', msg('bto')); banner('infBanner', msg('inf') || msg('price'));
+  renderStatus();
+}
+async function load(manual){
+  if(manual || !S.loaded){ $('pill').className = 'pill load'; $('pillTxt').textContent = 'Loading'; }
+  await Promise.all(TABS.map(([k]) => loadOne(k, manual).then(changed => {
+    try{ if(changed || !S.loaded) applyData(); showStatus(); }
+    catch(e){ console.error('[dashboard] render failed:', e); banner('banner', 'Could not draw the dashboard. ' + (e.message||e)); }
+  })));
+  showStatus();
+}
+function renderStatus(){
+  const dt = d => d ? dmy(d) + ' ' + d.toLocaleTimeString('en-GB') : '–';
+  $('srcTbl').innerHTML = '<table><thead><tr><th>Sheet tab</th><th>Status</th><th class="n">Rows</th><th>Latest entry</th><th>Last refreshed</th><th>Note</th></tr></thead><tbody>' +
+    TABS.map(([k,name]) => { const s = S.src[k];
+      const stt = !s.fetched && !s.err ? 'Waiting' : !s.ok ? '<span class="tag hi">Error</span>' : s.empty ? '<span class="tag zero">Empty tab</span>' : '<span class="tag lo">Connected</span>';
+      return `<tr><td>${name} <small style="color:var(--mute)">gid ${esc(CFG.gid[k])}</small></td><td>${stt}</td><td class="n">${fmt(s.rows)}</td><td>${s.latest ? dmy(s.latest) + ' ' + hm(s.latest) : '–'}</td><td>${dt(s.fetched)}</td><td style="white-space:normal;max-width:520px">${esc(s.err || (s.ok && s.empty ? 'No rows in this tab yet.' : ''))}</td></tr>`; }).join('') + '</tbody></table>';
+}
+function waitBox(id, bodyId, key, name, cols){
+  const s = S.src[key], show = !s.ok || s.empty; $(bodyId).hidden = show; $(id).hidden = !show;
+  if(show) $(id).innerHTML = s.ok ? `<b>The ${name} tab has no data yet</b>This view fills in automatically once rows are added to that tab of the Google Sheet. Expected columns: <code>${cols}</code>` : `<b>${name} could not be loaded</b>${esc(s.err || 'Waiting for Google…')}`;
+  return !show;
+}
+function initFilters(){
+  const cities = uniq(S.irt.concat(S.sa, S.items), 'city'), multi = cities.length > 1;
+  document.querySelectorAll('.cityF').forEach(e => e.hidden = !multi);
+  ['iCity','sCity','bCity'].forEach(id => fillSelect($(id), cities, 'All cities'));
+  fillSelect($('iStore'), uniq(S.irt,'store'), 'All stores'); fillSelect($('iProc'), uniq(S.irt,'proc'), 'All processes'); fillSelect($('iAdj'), uniq(S.irt,'adj'), 'All codes');
+  const tools = uniq(S.irt,'tool'); fillSelect($('iTool'), tools, 'All tools'); $('iToolL').hidden = tools.length < 2; I.gk = tools.length > 1 ? 'tool' : 'proc';
+  const dims = [I.gk, I.gk==='tool'?'proc':null, 'store', multi?'city':null, 'adj', 'cat', 'ptype', 'user', 'asin', 'loc'].filter(Boolean), cur = $('iDim').value;
+  $('iDim').innerHTML = dims.map(k=>`<option value="${k}">${LBL[k]}</option>`).join(''); $('iDim').value = dims.includes(cur) ? cur : dims[0];
+  fillSelect($('sStore'), uniq(S.sa,'store'), 'All stores'); fillSelect($('sUser'), uniq(S.sa,'user'), 'All users'); fillSelect($('sProc'), uniq(S.sa,'proc'), 'All processes');
+  fillSelect($('bStore'), uniq(S.items,'store'), 'All stores');
+  fillSelect($('nArea'), uniq(S.inf,'area'), 'All areas'); fillSelect($('nStore'), uniq(S.inf,'store'), 'All stores'); fillSelect($('nUser'), uniq(S.inf,'user'), 'All users');
+  const procs = uniq(S.inf,'proc'); fillSelect($('nProc'), procs, 'All processes'); $('nProcL').hidden = procs.length < 2;
+}
+let TAB = 'irt';
+function renderAll(){ if(TAB === 'sa') renderSa(); else if(TAB === 'bp') renderBp(); else if(TAB === 'inf') renderInf(); else renderIrt(); }
+
+/* ====================== IRT ADJUSTMENTS ====================== */
+function irtFiltered(){
+  const f = $('iFrom').value, t = $('iTo').value, c = $('iCity').value, s = $('iStore').value, tl = $('iTool').value, p = $('iProc').value, a = $('iAdj').value;
+  const from = f ? parseDate(f + ' ' + ($('iFromT').value || '00:00')) : null, to = t ? new Date(+parseDate(t + ' ' + ($('iToT').value || '23:59')) + 59999) : null;
+  return S.irt.filter(r => (!c||r.city===c) && (!s||r.store===s) && (!tl||r.tool===tl) && (!p||r.proc===p) && (!a||r.adj===a) && (!from || (r.d && r.d >= from)) && (!to || (r.d && r.d <= to)));
+}
+function group(recs, key){ const m = new Map();
+  recs.forEach(r => { const k = r[key] || '(blank)'; const g = m.get(k) || {k, n:0, net:0, abs:0, val:0}; g.n++; g.net += r.qty; g.abs += Math.abs(r.qty); g.val += r.val; m.set(k,g); });
+  return [...m.values()]; }
+function perfTable(title, list){ const tv = sum(list, g=>g.val);
+  return T([title,'Records','Net units','Units affected','Value impacted','Avg value','Share'], list.map((g,i)=>[esc(g.k) + (list.length>1&&i===0?'<span class="tag hi">highest value</span>':'') + (list.length>1&&i===list.length-1?'<span class="tag lo">lowest value</span>':''), fmt(g.n), fmt(g.net), fmt(g.abs), fmt2(g.val), fmt2(g.val/g.n), tv?(g.val/tv*100).toFixed(1)+'%':'–'])); }
+function renderIrt(){
+  const a = minDate(S.irt), b = maxDate(S.irt);
+  $('iNote').textContent = `IRT RAW DATA · ${fmt(S.src.irt.rows)} source rows · ${fmt(S.irt.length)} records after de-duplication and zero-net removal` + (a && b ? ` · data available ${dmy(a)} to ${dmy(b)}` : '') + ' · the sheet is re-checked automatically and redrawn only when it changes.';
+  if(!waitBox('iWait','iBody','irt','IRT RAW DATA','Store, City, Event ID, Event Day, Event Time, Location ID, Asin, Process, Quantity, Event User, Adjustment Code, Tool Name, Item Name, Gl Category, Total Cost, Unit Cost')) return;
+  const rs = irtFiltered(), has = rs.length > 0, gk = I.gk;
+  const net = sum(rs,r=>r.qty), abs = sum(rs,r=>Math.abs(r.qty)), val = sum(rs,r=>r.val);
+  $('iKpis').innerHTML = [['Adjustment records',fmt(rs.length)],['Net units',fmt(net)],['Units affected',fmt(abs)],['Value impacted',fmt2(val)],['Avg value / record',has?fmt2(val/rs.length):'–'],
+    ['Unique ASINs',fmt(new Set(rs.map(r=>r.asin).filter(Boolean)).size)],['Active users',fmt(new Set(rs.map(r=>r.user).filter(Boolean)).size)],['Stores',fmt(new Set(rs.map(r=>r.store)).size)]]
+    .map(x=>`<div class="kpi"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('');
+  const byDay = group(rs.filter(r=>r.day), 'day').sort((x,y)=>x.k<y.k?-1:1);
+  chart('cTrend',{ type:'line', data:{ labels:byDay.map(g=>isoToDmy(g.k)), datasets:[
+    {label:'Records', data:byDay.map(g=>g.n), borderColor:COL[0], backgroundColor:COL[0], yAxisID:'y', tension:.25},
+    {label:'Value impacted', data:byDay.map(g=>+g.val.toFixed(2)), borderColor:COL[1], backgroundColor:COL[1], yAxisID:'y1', tension:.25}]},
+    options:{ interaction:{mode:'index',intersect:false}, scales:{ y:{beginAtZero:true,title:{display:true,text:'Records'}}, y1:{position:'right',beginAtZero:true,grid:{drawOnChartArea:false},title:{display:true,text:'Value'}} } } }, !byDay.length);
+  const dim = $('iDim').value, names = new Map(); if(dim === 'asin') rs.forEach(r => { if(r.item && !names.has(r.asin)) names.set(r.asin, r.item); });
+  const bd = group(rs, dim).sort((x,y)=>y.val-x.val).slice(0,10);
+  chart('cBar',{ type:'bar', data:{ labels:bd.map(g=>cut(names.get(g.k) || g.k, 32)), datasets:[{label:'Value impacted', data:bd.map(g=>+g.val.toFixed(2)), backgroundColor:COL[0]}]}, options:{ indexAxis:'y', plugins:{legend:{display:false}} } }, !bd.length);
+  $('iDistT').textContent = 'Records by ' + LBL[gk].toLowerCase();
+  const dd = group(rs, gk).sort((x,y)=>y.n-x.n), slices = dd.slice(0,8); if(dd.length > 8) slices.push({k:'Other', n:sum(dd.slice(8),g=>g.n)});
+  chart('cDist',{ type:'doughnut', data:{ labels:slices.map(g=>g.k), datasets:[{data:slices.map(g=>g.n), backgroundColor:COL}]}, options:{ plugins:{legend:{position:'right'}} } }, !slices.length);
+  $('iGrpT').textContent = LBL[gk] + '-wise performance';
+  $('iGrpTbl').innerHTML = perfTable(LBL[gk], group(rs,gk).sort((x,y)=>y.val-x.val));
+  $('iStoreTbl').innerHTML = perfTable('Store', group(rs,'store').sort((x,y)=>y.val-x.val));
+  $('iCityTbl').innerHTML = perfTable('City', group(rs,'city').sort((x,y)=>y.val-x.val));
+  const top = [...rs].sort((x,y)=>y.val-x.val).slice(0,8);
+  $('iOutTbl').innerHTML = top.length ? '<table><thead><tr><th>Date</th><th>Store</th><th>Item</th><th class="n">Qty</th><th class="n">Value</th></tr></thead><tbody>' + top.map(r=>`<tr><td>${r.ds}</td><td>${esc(r.store)}</td><td title="${esc(r.item)}">${esc(cut(r.item||r.asin,48))}</td><td class="n">${fmt(r.qty)}</td><td class="n">${fmt2(r.val)}</td></tr>`).join('') + '</tbody></table>' : EMPTY;
+  /* date-wise pivot: value per process (or tool) per day */
+  const keys = group(rs,gk).sort((x,y)=>y.val-x.val).map(g=>g.k), days = new Map();
+  rs.forEach(x => { if(!x.day) return; const g = days.get(x.day) || {n:0,net:0,val:0,t:{}}; const k = x[gk]||'(blank)'; g.n++; g.net += x.qty; g.val += x.val; g.t[k] = (g.t[k]||0) + x.val; days.set(x.day,g); });
+  const dl = [...days.keys()].sort().reverse().slice(0,90);
+  $('iDwNote').textContent = `by ${LBL[gk].toLowerCase()}, latest ${dl.length} day(s)`;
+  $('iDateTbl').innerHTML = T(['Date'].concat(keys.map(esc), ['Records','Net units','Total value']), dl.map(k => { const g = days.get(k); return [isoToDmy(k)].concat(keys.map(t=>g.t[t]?fmt2(g.t[t]):'–'), [fmt(g.n), fmt(g.net), '<b>'+fmt2(g.val)+'</b>']); }));
+  renderIrtAsin(rs); renderIrtTable(rs);
+}
+function renderIrtAsin(rs){
+  const gk = I.gk, keys = uniq(rs, gk); if(I.aKey && !keys.includes(I.aKey)) I.aKey = '';
+  $('iChips').innerHTML = ['',...keys].map(t=>`<button type="button" class="chip${t===I.aKey?' on':''}" data-t="${esc(t)}">${t?esc(t):'All'}</button>`).join('');
+  const m = new Map();
+  rs.forEach(r => { if(!r.asin || (I.aKey && r[gk] !== I.aKey)) return; let g = m.get(r.asin);
+    if(!g){ g = { asin:r.asin, item:'', stores:new Set(), n:0, net:0, abs:0, val:0 }; m.set(r.asin,g); }
+    if(!g.item && r.item) g.item = r.item; g.stores.add(r.store); g.n++; g.net += r.qty; g.abs += Math.abs(r.qty); g.val += r.val; });
+  const rows = [...m.values()].sort((x,y)=>y.val-x.val), tot = sum(rows,g=>g.val), lim = Math.min(I.aLimit, rows.length); I.asinAll = rows;
+  $('iAsinInfo').textContent = `(showing ${fmt(lim)} of ${fmt(rows.length)} ASINs · total value ${fmt2(tot)})`;
+  let cum = 0;
+  $('iAsinTbl').innerHTML = rows.length ? '<thead><tr><th class="n">#</th><th>ASIN</th><th>Item name</th><th>Store(s)</th><th class="n">Records</th><th class="n">Net units</th><th class="n">Units affected</th><th class="n">Value</th><th class="n">Share</th><th class="n">Cumulative</th></tr></thead><tbody>' +
+    rows.slice(0,lim).map((g,i)=>{ cum += g.val; const ss = [...g.stores]; return `<tr><td class="n">${i+1}</td><td>${esc(g.asin)}</td><td title="${esc(g.item)}">${esc(g.item)}</td><td title="${esc(ss.join(', '))}">${esc(ss.slice(0,3).join(', '))}${ss.length>3?' +'+(ss.length-3):''}</td><td class="n">${fmt(g.n)}</td><td class="n">${fmt(g.net)}</td><td class="n">${fmt(g.abs)}</td><td class="n"><b>${fmt2(g.val)}</b></td><td class="n">${tot?(g.val/tot*100).toFixed(1)+'%':'–'}</td><td class="n">${tot?(cum/tot*100).toFixed(1)+'%':'–'}</td></tr>`; }).join('') + '</tbody>'
+    : '<tbody><tr><td class="empty">No ASIN records match the current filters.</td></tr></tbody>';
+  $('iAsinMore').disabled = $('iAsinTop').disabled = lim >= rows.length;
+}
+const iCols = () => [['d','Date'],['time','Time'],['store','Store']].concat(S.cityOf.size && new Set(S.cityOf.values()).size > 1 ? [['city','City']] : [], [['tool','Tool name'],['proc','Process'],['adj','Adjustment'],['loc','Location'],['user','User'],['asin','ASIN'],['item','Item'],['qty','Quantity','n'],['cpu','Unit cost','n'],['val','Value','n']]);
+const iCell = (r,k) => k==='d' ? r.ds : k==='cpu' ? (r.cpu==null?'':+r.cpu.toFixed(2)) : k==='val' ? +r.val.toFixed(2) : r[k];
+function renderIrtTable(rs){
+  rs = rs || irtFiltered(); const q = $('iQ').value.trim().toLowerCase(), C = iCols();
+  let rows = q ? rs.filter(r => C.some(([k]) => String(iCell(r,k)).toLowerCase().includes(q))) : rs.slice();
+  sortRows(rows, I.sort.k, I.sort.dir, (r,k) => k==='d' ? (r.d?+r.d:0) : (r[k]==null ? -1 : r[k])); I.rows = rows;
+  const slice = pager(I, rows, 'i');
+  $('iCnt').textContent = `(${fmt(rows.length)} of ${fmt(S.irt.length)})`;
+  $('iTbl').innerHTML = '<thead><tr>' + C.map(([k,l,n])=>`<th class="${n||''}" data-k="${k}" tabindex="0">${l}${I.sort.k===k?(I.sort.dir>0?' ▲':' ▼'):''}</th>`).join('') + '</tr></thead><tbody>' +
+    (slice.length ? slice.map(r=>'<tr>'+C.map(([k,,n])=>{ const v = iCell(r,k); return `<td class="${n||''}" title="${esc(v)}">${n ? (v===''?'–':fmt2(v)) : esc(v)}</td>`; }).join('')+'</tr>').join('') : `<tr><td colspan="${C.length}" class="empty">No records match the current filters or search.</td></tr>`) + '</tbody>';
+}
+function irtOnFilter(){ I.page = 0; I.aLimit = 50; const f = $('iFrom').value, t = $('iTo').value;
+  if(f && t && f > t){ banner('banner','Start date is after the end date. Please correct the dates.', true); return; }
+  if($('banner').classList.contains('warn')) banner('banner',''); if(S.loaded) renderIrt(); }
+
+/* ====================== STORE ADJUSTMENT ====================== */
+/* Unit cost per ASIN: the row's own Unit Cost if the tab has one, else the latest unit cost seen in IRT RAW DATA (same store preferred, else any store). */
+function costMap(){ if(S.cm) return S.cm; const m = new Map(), when = new Map();
+  const put = (store, asin, cpu, d) => { if(!asin || !(cpu > 0)) return; const t = d ? +d : 0; for(const key of [store + '\u0001' + asin, asin]){ if(!when.has(key) || t >= when.get(key)){ when.set(key,t); m.set(key,cpu); } } };
+  for(const r of S.irt) put(r.store, r.asin, r.cpu, r.d); for(const r of S.sa) put(r.store, r.asin, r.cpu, r.d);
+  return S.cm = m; }
+function cpuOf(store, asin){
+  const m = costMap(), v = m.get(store + '\u0001' + asin);
+  if(v != null) return v;
+  if(m.has(asin)) return m.get(asin);
+  const mrp = S.price.get(pk(asin));
+  return mrp != null ? mrp : null;
+}
+function saRaw(){ const c = $('sCity').value, s = $('sStore').value, u = $('sUser').value, p = $('sProc').value, f = $('sFrom').value, t = $('sTo').value;
+  return S.sa.filter(r => (!c||r.city===c) && (!s||r.store===s) && (!u||r.user===u) && (!p||r.proc===p) && (!f || (r.day && r.day >= f)) && (!t || (r.day && r.day <= t))); }
+function saNet(raw, mode){ const m = new Map();
+  raw.forEach(r => { const key = r.store + '\u0001' + r.day + '\u0001' + r.asin + (mode==='loc' ? '\u0001' + r.loc : ''); let g = m.get(key);
+    if(!g){ g = { key, store:r.store, day:r.day, d:r.d, ds:r.ds, asin:r.asin, item:'', locs:new Set(), users:new Set(), raw:[], plus:0, minus:0, net:0, n:0 }; m.set(key,g); }
+    if(!g.item && r.item) g.item = r.item; g.locs.add(r.loc); g.users.add(r.user); g.raw.push(r); g.n++; if(r.qty > 0) g.plus += r.qty; else if(r.qty < 0) g.minus += -r.qty; g.net += r.qty; });
+  const out = [...m.values()];
+  out.forEach(g => { g.res = g.net > 0 ? 'plus' : g.net < 0 ? 'minus' : 'zero'; g.locS = [...g.locs].join(', '); g.userS = [...g.users].join(', '); g.abs = Math.abs(g.net); g.cpu = cpuOf(g.store, g.asin); g.netVal = g.cpu == null ? 0 : g.net * g.cpu; });
+  return out; }
+const RES = { plus:'Plus', minus:'Minus', zero:'Zero' };
+function renderSa(){
+  const s = S.src.sa, a = minDate(S.sa), b = maxDate(S.sa);
+  $('sNote').textContent = `STORE ADJUSTMENT · ${fmt(s.rows)} raw rows` + (a && b ? ` · data available ${dmy(a)} to ${dmy(b)}` : '') + (s.fetched ? ` · last refreshed ${s.fetched.toLocaleTimeString('en-GB')}` : '') + ' · auto-refreshes with the main dashboard';
+  if(!waitBox('sWait','sBody','sa','STORE ADJUSTMENT','warehouseId (or Store), timestamp (or Event Time), locationId, asin, productTitle (or Item Name), user (or Event User), quantity, newTotalQuantity, process, referenceIdValue')) return;
+  const raw = saRaw(), groups = saNet(raw, $('sMode').value); A.groups = groups; A.raw = raw;
+  const by = r => groups.filter(g=>g.res===r), P = by('plus'), M = by('minus'), Z = by('zero');
+  const pu = sum(P,g=>g.net), mu = sum(M,g=>g.net), pv = sum(P,g=>g.netVal), mv = sum(M,g=>g.netVal), noCost = new Set(groups.filter(g=>g.cpu==null).map(g=>g.asin)).size;
+  $('sKpis').innerHTML = [['Raw entries',fmt(raw.length)],['Net groups (ASIN)',fmt(groups.length)],['Zero net (cancelled)',fmt(Z.length)],['Plus groups',fmt(P.length)],['Plus units','+'+fmt(pu)],['Minus groups',fmt(M.length)],['Minus units',fmt(mu)],
+    ['Overall net units',sign(pu+mu)],['Plus value',signV(pv)],['Minus value',signV(mv)],['Net value',signV(pv+mv)],['ASINs without cost',fmt(noCost)]].map(x=>`<div class="kpi"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('');
+  const days = new Map(); groups.forEach(g => { if(!g.day) return; const o = days.get(g.day) || {p:0,m:0}; if(g.net>0) o.p += g.net; else if(g.net<0) o.m += g.net; days.set(g.day,o); });
+  const dk = [...days.keys()].sort();
+  chart('cSaTrend',{ type:'bar', data:{ labels:dk.map(isoToDmy), datasets:[{label:'Plus units', data:dk.map(k=>days.get(k).p), backgroundColor:GREEN},{label:'Minus units', data:dk.map(k=>days.get(k).m), backgroundColor:RED}]},
+    options:{ interaction:{mode:'index',intersect:false}, scales:{ x:{stacked:true}, y:{stacked:true,title:{display:true,text:'Net units'}} } } }, !dk.length);
+  const rc = [['Plus',P.length,GREEN],['Minus',M.length,RED],['Zero',Z.length,'#999']].filter(x=>x[1]);
+  chart('cSaRes',{ type:'doughnut', data:{ labels:rc.map(x=>x[0]), datasets:[{data:rc.map(x=>x[1]), backgroundColor:rc.map(x=>x[2])}]}, options:{ plugins:{legend:{position:'right'}} } }, !rc.length);
+  const byVal = $('sTopBy').value === 'val', tm = M.filter(g=>!byVal || g.cpu!=null).sort((x,y)=> byVal ? x.netVal-y.netVal : x.net-y.net).slice(0,10);
+  chart('cSaTop',{ type:'bar', data:{ labels:tm.map(g=>cut(g.item || g.asin, 30)), datasets:[{label: byVal ? 'Net minus value' : 'Net minus units', data:tm.map(g=> byVal ? +(-g.netVal).toFixed(2) : -g.net), backgroundColor:RED}]}, options:{ indexAxis:'y', plugins:{legend:{display:false}} } }, !tm.length);
+  const agg = (list, keyOf) => { const m = new Map(); list.forEach(g => { const k = keyOf(g), o = m.get(k) || {k,n:0,z:0,pg:0,pu:0,mg:0,mu:0,v:0}; o.n++; o.v += g.netVal; if(g.res==='zero') o.z++; else if(g.res==='plus'){ o.pg++; o.pu += g.net; } else { o.mg++; o.mu += g.net; } m.set(k,o); }); return [...m.values()]; };
+  const P1 = o => `<span class="pos">${o.pu?'+'+fmt(o.pu):'0'}</span>`, M1 = o => `<span class="neg">${fmt(o.mu)}</span>`, N1 = o => `<span class="${cls(o.pu+o.mu)}">${sign(o.pu+o.mu)}</span>`, V1 = o => `<b class="${cls(o.v)}">${signV(o.v)}</b>`;
+  $('sStoreTbl').innerHTML = T(['Store','Groups','Zero','Plus grp','Plus units','Minus grp','Minus units','Net units','Net value'], agg(groups,g=>g.store).sort((x,y)=>x.v-y.v).map(o=>[esc(o.k),fmt(o.n),fmt(o.z),fmt(o.pg),P1(o),fmt(o.mg),M1(o),N1(o),V1(o)]));
+  const um = new Map(); raw.forEach(r => { const o = um.get(r.user) || {k:r.user,n:0,p:0,m:0,v:0}, c = cpuOf(r.store, r.asin); o.n++; if(c!=null) o.v += r.qty*c; if(r.qty>0) o.p += r.qty; else o.m += r.qty; um.set(r.user,o); });
+  $('sUserTbl').innerHTML = T(['User','Entries','Gross plus','Gross minus','Net','Net value'], [...um.values()].sort((x,y)=>y.n-x.n).map(o=>[esc(o.k),fmt(o.n),`<span class="pos">${o.p?'+'+fmt(o.p):'0'}</span>`,`<span class="neg">${fmt(o.m)}</span>`,`<span class="${cls(o.p+o.m)}">${sign(o.p+o.m)}</span>`,`<span class="${cls(o.v)}">${signV(o.v)}</span>`]));
+  $('sDateTbl').innerHTML = T(['Date','Plus grp','Plus units','Minus grp','Minus units','Net units','Net value','Zero'], agg(groups.filter(g=>g.day),g=>g.day).sort((x,y)=>x.k<y.k?1:-1).slice(0,90).map(o=>[isoToDmy(o.k),fmt(o.pg),P1(o),fmt(o.mg),M1(o),N1(o),V1(o),fmt(o.z)]));
+  renderSaProd(); renderSaTable();
+}
+function renderSaProd(){
+  const m = new Map();
+  A.groups.forEach(g => { let o = m.get(g.asin); if(!o){ o = { asin:g.asin, item:'', stores:new Set(), cpu:null, days:0, pu:0, mu:0, pv:0, mv:0, au:0, av:0 }; m.set(g.asin,o); }
+    if(!o.item && g.item) o.item = g.item; o.stores.add(g.store); if(g.res!=='zero') o.days++;
+    if(g.net > 0){ o.pu += g.net; o.pv += g.netVal; } else if(g.net < 0){ o.mu += g.net; o.mv += g.netVal; }
+    if(g.cpu != null){ if(o.cpu == null) o.cpu = g.cpu; o.au += g.abs; o.av += Math.abs(g.netVal); } });
+  const rows = [...m.values()]; rows.forEach(o => { o.nu = o.pu + o.mu; o.nv = o.pv + o.mv; if(o.au > 0) o.cpu = o.av / o.au; o.has = o.cpu != null; });
+  const list = rows.filter(o=>o.days > 0 || o.nu !== 0).sort((x,y)=>x.nv - y.nv || x.nu - y.nu), lim = Math.min(A.pLimit, list.length); A.prodAll = list;
+  $('sPInfo').textContent = `(showing ${fmt(lim)} of ${fmt(list.length)} ASINs · sorted by net value, biggest loss first)`;
+  $('sCostNote').textContent = `Unit cost = the row's own unit cost when the tab has one, otherwise the latest Unit Cost seen for the ASIN in IRT RAW DATA. Cost found for ${fmt(list.filter(o=>o.has).length)} of ${fmt(list.length)} ASINs; others show –.`;
+  $('sPTbl').innerHTML = list.length ? '<thead><tr><th class="n">#</th><th>ASIN</th><th>Item</th><th>Store(s)</th><th class="n">Unit cost</th><th class="n">Days</th><th class="n">Plus units</th><th class="n">Minus units</th><th class="n">Net units</th><th class="n">Plus value</th><th class="n">Minus value</th><th class="n">Net value</th></tr></thead><tbody>' +
+    list.slice(0,lim).map((o,i)=>{ const ss = [...o.stores]; return `<tr><td class="n">${i+1}</td><td>${esc(o.asin)}</td><td title="${esc(o.item)}">${esc(o.item)}</td><td>${esc(ss.slice(0,3).join(', '))}${ss.length>3?' +'+(ss.length-3):''}</td><td class="n">${o.has?fmt2(o.cpu):'–'}</td><td class="n">${fmt(o.days)}</td><td class="n pos">${o.pu?'+'+fmt(o.pu):'0'}</td><td class="n neg">${o.mu?fmt(o.mu):'0'}</td><td class="n ${cls(o.nu)}">${sign(o.nu)}</td><td class="n">${o.has?signV(o.pv):'–'}</td><td class="n">${o.has?signV(o.mv):'–'}</td><td class="n ${cls(o.nv)}"><b>${o.has?signV(o.nv):'–'}</b></td></tr>`; }).join('') + '</tbody>'
+    : '<tbody><tr><td class="empty">No net adjustments match the current filters.</td></tr></tbody>';
+  $('sPMore').disabled = lim >= list.length;
+}
+const sCols = [['d','Date'],['store','Store'],['asin','ASIN'],['item','Item'],['locS','Location(s)'],['n','Entries','n'],['plus','Plus qty','n'],['minus','Minus qty','n'],['net','Net qty','n'],['cpu','Unit cost','n'],['netVal','Net value','n'],['res','Result'],['userS','User(s)']];
+const sText = (g,k) => k==='d' ? g.ds : k==='res' ? RES[g.res] : k==='minus' ? -g.minus : k==='cpu' ? (g.cpu==null?'':g.cpu.toFixed(2)) : k==='netVal' ? (g.cpu==null?'':g.netVal.toFixed(2)) : g[k];
+function renderSaTable(){
+  const res = $('sRes').value, q = $('sQ').value.trim().toLowerCase();
+  let rows = A.groups.filter(g => res==='all' || (res==='nz' ? g.res!=='zero' : g.res===res));
+  if(q) rows = rows.filter(g => sCols.some(([k]) => String(sText(g,k)).toLowerCase().includes(q)));
+  sortRows(rows, A.sort.k, A.sort.dir, (g,k) => k==='d' ? (g.d?+g.d:0) : (g[k]==null ? -1e18 : g[k])); A.rows = rows;
+  const start0 = Math.min(A.page, Math.max(0, Math.ceil(rows.length/CFG.page)-1)) * CFG.page, slice = pager(A, rows, 's');
+  $('sCnt').textContent = `(${fmt(rows.length)} of ${fmt(A.groups.length)} groups)`;
+  const detail = g => '<tr class="detail"><td colspan="' + sCols.length + '"><table><thead><tr><th>Time</th><th>Location</th><th>User</th><th class="n">Quantity</th><th class="n">New total</th><th>Process</th><th>Reference</th></tr></thead><tbody>' +
+    [...g.raw].sort((x,y)=>(x.d?+x.d:0)-(y.d?+y.d:0)).map(r=>`<tr><td>${esc(r.time)}</td><td>${esc(r.loc)}</td><td>${esc(r.user)}</td><td class="n ${cls(r.qty)}">${sign(r.qty)}</td><td class="n">${r.newq===''?'–':fmt(r.newq)}</td><td>${esc(r.proc)}</td><td>${esc(r.ref)}</td></tr>`).join('') +
+    `<tr><td colspan="3"><b>Net</b></td><td class="n ${cls(g.net)}"><b>${sign(g.net)}</b></td><td colspan="3"></td></tr></tbody></table></td></tr>`;
+  $('sTbl').innerHTML = '<thead><tr>' + sCols.map(([k,l,n])=>`<th class="${n||''}" data-k="${k}" tabindex="0">${l}${A.sort.k===k?(A.sort.dir>0?' ▲':' ▼'):''}</th>`).join('') + '</tr></thead><tbody>' +
+    (slice.length ? slice.map((g,i)=>`<tr data-i="${start0+i}" style="cursor:pointer" title="Click to show / hide raw entries"><td>${g.ds}</td><td>${esc(g.store)}</td><td>${esc(g.asin)}</td><td title="${esc(g.item)}">${esc(g.item)}</td><td title="${esc(g.locS)}">${esc(cut(g.locS,26))}</td><td class="n">${fmt(g.n)}</td><td class="n">${g.plus?'+'+fmt(g.plus):'0'}</td><td class="n">${g.minus?'-'+fmt(g.minus):'0'}</td><td class="n ${cls(g.net)}">${sign(g.net)}</td><td class="n">${g.cpu==null?'–':fmt2(g.cpu)}</td><td class="n ${cls(g.netVal)}">${g.cpu==null?'–':signV(g.netVal)}</td><td>${g.res==='plus'?'<span class="tag lo">Plus</span>':g.res==='minus'?'<span class="tag hi">Minus</span>':'<span class="tag zero">Zero</span>'}</td><td title="${esc(g.userS)}">${esc(g.userS)}</td></tr>` + (A.open.has(g.key) ? detail(g) : '')).join('')
+      : `<tr><td colspan="${sCols.length}" class="empty">No records match the current filters or search.</td></tr>`) + '</tbody>';
+}
+function saOnFilter(){ A.page = 0; A.pLimit = 50; A.open.clear(); const f = $('sFrom').value, t = $('sTo').value;
+  if(f && t && f > t){ banner('saBanner','Start date is after the end date. Please correct the dates.', true); return; }
+  if($('saBanner').classList.contains('warn')) banner('saBanner',''); if(S.loaded) renderSa(); }
+
+/* ====================== BTO / CRET PENDING ====================== */
+/* Added back = plus quantity at CRET001 in STORE ADJUSTMENT for the same store + ASIN as a returned item. Each added unit is used once, oldest return first. */
+function bpCompute(){
+  const pool = new Map(); S.sa.forEach(r => { if(r.loc.toUpperCase() === CFG.cretBin && r.qty > 0){ const k = r.store + '\u0001' + r.asin; pool.set(k, (pool.get(k)||0) + r.qty); } });
+  const om = new Map();
+  [...S.items].sort((x,y)=>x.ts-y.ts || x.n-y.n).forEach(i => {
+    const k = i.store + '\u0001' + i.asin, have = pool.get(k)||0, take = Math.min(i.qty, have); if(take) pool.set(k, have - take);
+    const ok = i.store + '\u0001' + i.key; let o = om.get(ok);
+    if(!o){ o = { id:i.id, key:i.key, store:i.store, city:i.city, day:i.day, ds:i.ds, ret:i.ret, ts:i.ts, lines:new Map() }; om.set(ok,o); }
+    let g = o.lines.get(i.asin); if(!g){ g = { store:i.store, asin:i.asin, item:i.item, exp:0, add:0, pend:0 }; o.lines.set(i.asin,g); }
+    g.exp += i.qty; g.add += take; g.pend += i.qty - take; });
+  B.orderRows = [...om.values()].map(o => { const asins = [...o.lines.values()], exp = sum(asins,g=>g.exp), add = sum(asins,g=>g.add), pa = asins.filter(g=>g.pend>0);
+    return { ...o, asins, exp, add, pend:exp-add, pendS:pa.map(g=>g.asin + ' ×' + g.pend).join(', '), st: exp===add ? 'Added back' : add ? 'Partial' : 'Not added back' }; });
+}
+function renderBp(){
+  const so = S.src.bto, a = minDate(S.items), b = maxDate(S.items);
+  $('bNote').textContent = `BTO RETURNED ITEMS · ${fmt(S.items.length)} returned item rows · ${fmt(sum(S.items,i=>i.qty))} units returned` + (a && b ? ` · returns from ${dmy(a)} to ${dmy(b)}` : '') + (so.fetched ? ` · last refreshed ${so.fetched.toLocaleTimeString('en-GB')}` : '') + (S.src.sa.ok && !S.src.sa.empty ? '' : ' · STORE ADJUSTMENT is not loaded yet, so nothing can show as added back in CRET001');
+  if(!waitBox('bWait','bBody','bto','bto_returned_items','date, storeName, orderId, itemId, asin, description, count, itemCreatedAt')) return;
+  bpCompute();
+  const c = $('bCity').value, s = $('bStore').value, f = $('bStatus').value, df = $('bFrom').value, dt = $('bTo').value, q = $('bQ').value.trim().toLowerCase();
+  const ords = B.orderRows.filter(o => (!c||o.city===c) && (!s||o.store===s) && (!df || (o.day && o.day >= df)) && (!dt || (o.day && o.day <= dt)) && (!f || (f==='pending' ? o.pend>0 : o.pend===0)) && (!q || [o.id,o.store,o.st,o.asins.map(g=>g.asin+' '+g.item).join(' ')].join(' ').toLowerCase().includes(q)));
+  const exp = sum(ords,o=>o.exp), add = sum(ords,o=>o.add), asins = new Map();
+  ords.forEach(o => o.asins.forEach(g => { const k = g.store + '\u0001' + g.asin, r = asins.get(k) || { store:g.store, asin:g.asin, item:g.item, n:0, exp:0, add:0, pend:0 }; r.n++; r.exp += g.exp; r.add += g.add; r.pend += g.pend; asins.set(k,r); }));
+  let ar = [...asins.values()]; const pendAsins = ar.filter(r=>r.pend>0).length; if($('bMode').value==='pending') ar = ar.filter(r=>r.pend>0); ar.sort((x,y)=>y.pend-x.pend || x.store.localeCompare(y.store)); B.asinRows = ar;
+  $('bKpis').innerHTML = [['Orders returned',fmt(ords.length)],['Orders fully added back',fmt(ords.filter(o=>o.pend===0).length)],['Orders not fully added',fmt(ords.filter(o=>o.pend>0).length)],['Units returned',fmt(exp)],['Added back in ' + CFG.cretBin,fmt(add)],['Not added back units',fmt(exp-add)],['Added back %',exp?(add/exp*100).toFixed(1)+'%':'–'],['ASINs not added back',fmt(pendAsins)]].map(x=>`<div class="kpi"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('');
+  const roll = keyOf => { const m = new Map(); ords.forEach(o => { const k = keyOf(o); if(!k) return; const r = m.get(k) || { k, n:0, p:0, e:0, a:0, as:new Set() }; r.n++; if(o.pend>0) r.p++; r.e += o.exp; r.a += o.add; o.asins.forEach(g => { if(g.pend>0) r.as.add(g.asin); }); m.set(k,r); }); return [...m.values()]; };
+  const row = (o,label) => [label, fmt(o.n), fmt(o.p), fmt(o.e), fmt(o.a), `<span class="${o.e-o.a?'neg':'pos'}">${fmt(o.e-o.a)}</span>`, o.e?(o.a/o.e*100).toFixed(1)+'%':'–', fmt(o.as.size)];
+  const heads = ['Orders','Orders not fully added','Units returned','Added back','Not added back','Added back %','ASINs not added back'];
+  const sr = roll(o=>o.store).sort((x,y)=>(y.e-y.a)-(x.e-x.a));
+  chart('cBpStore',{ type:'bar', data:{ labels:sr.map(o=>o.k), datasets:[{label:'Added back in CRET001', data:sr.map(o=>o.a), backgroundColor:GREEN},{label:'Not added back', data:sr.map(o=>o.e-o.a), backgroundColor:RED}] }, options:{ scales:{ x:{stacked:true}, y:{stacked:true,title:{display:true,text:'Units'}} } } }, !sr.length);
+  $('bStoreTbl').innerHTML = T(['Store'].concat(heads), sr.map(o=>row(o, esc(o.k))));
+  $('bDateTbl').innerHTML = T(['Return date'].concat(heads), roll(o=>o.day).sort((x,y)=>x.k<y.k?1:-1).slice(0,90).map(o=>row(o, isoToDmy(o.k))));
+  $('bAsinCnt').textContent = `(${fmt(ar.length)} ASINs)`;
+  $('bAsinTbl').innerHTML = ar.length ? '<table><thead><tr><th>Store</th><th>ASIN</th><th>Item</th><th class="n">Orders</th><th class="n">Units returned</th><th class="n">Added back</th><th class="n">Not added back</th></tr></thead><tbody>' +
+    ar.map(r=>`<tr><td>${esc(r.store)}</td><td>${esc(r.asin)}</td><td title="${esc(r.item)}">${esc(cut(r.item,70))}</td><td class="n">${fmt(r.n)}</td><td class="n">${fmt(r.exp)}</td><td class="n">${fmt(r.add)}</td><td class="n ${r.pend?'neg':'pos'}">${fmt(r.pend)}</td></tr>`).join('') + '</tbody></table>' : EMPTY;
+  B.rows = ords.sort((x,y)=>y.ts-x.ts); bpTable();
+}
+function bpTable(){
+  const slice = pager(B, B.rows, 'b'); $('bCnt').textContent = `(${fmt(B.rows.length)} orders)`;
+  const tag = o => o.pend===0 ? '<span class="tag lo">Added back</span>' : o.add ? '<span class="tag zero">Partial</span>' : '<span class="tag hi">Not added back</span>';
+  $('bTbl').innerHTML = B.rows.length ? '<thead><tr>' + ['Order ID','Store','Return date','Time','ASINs','Units returned','Added back','Not added back','Status','ASINs not added back'].map((h,i)=>`<th class="${i>3&&i<8?'n':''}">${h}</th>`).join('') + '</tr></thead><tbody>' +
+    slice.map(o=>`<tr><td>${esc(o.id)}</td><td>${esc(o.store)}</td><td>${o.ds}</td><td>${esc(o.ret)}</td><td class="n">${o.asins.length}</td><td class="n">${fmt(o.exp)}</td><td class="n">${fmt(o.add)}</td><td class="n ${o.pend?'neg':'pos'}">${fmt(o.pend)}</td><td>${tag(o)}</td><td title="${esc(o.pendS)}">${esc(o.pendS)}</td></tr>`).join('') + '</tbody>'
+    : '<tbody><tr><td class="empty">No orders match the current filters.</td></tr></tbody>';
+}
+function bOnFilter(){ B.page = 0; const f = $('bFrom').value, t = $('bTo').value;
+  if(f && t && f > t){ banner('bpBanner','Start date is after the end date. Please correct the dates.', true); return; }
+  if($('bpBanner').classList.contains('warn')) banner('bpBanner',''); if(S.loaded) renderBp(); }
+
+/* ====================== INF ====================== */
+function infFiltered(){ const f = $('nFrom').value, t = $('nTo').value, a = $('nArea').value, s = $('nStore').value, u = $('nUser').value, p = $('nProc').value;
+  return S.inf.filter(r => (!a||r.area===a) && (!s||r.store===s) && (!u||r.user===u) && (!p||r.proc===p) && (!f || (r.day && r.day >= f)) && (!t || (r.day && r.day <= t))); }
+function infRoll(rs, keyOf){ const m = new Map();
+  rs.forEach(r => { const k = keyOf(r); if(!k) return; let g = m.get(k); if(!g){ g = { k, n:0, q:0, v:0, np:0, users:new Set(), asins:new Set(), stores:new Set(), days:new Set(), r0:r }; m.set(k,g); }
+    g.n++; g.q += r.qty; if(r.amt != null) g.v += r.amt; else g.np++; g.users.add(r.uid); if(r.asin) g.asins.add(r.asin); g.stores.add(r.store); if(r.day) g.days.add(r.day); });
+  return [...m.values()]; }
+function renderInf(){
+  const s = S.src.inf, a = minDate(S.inf), b = maxDate(S.inf);
+  $('nCityLbl').textContent = CFG.infCity;
+  $('nNote').textContent = `INF USER WISE · ${fmt(s.rows)} rows in the tab · ${fmt(S.inf.length)} rows for ${CFG.infCity}` + (a && b ? ` · data available ${dmy(a)} to ${dmy(b)}` : '') + (s.fetched ? ` · last refreshed ${s.fetched.toLocaleTimeString('en-GB')}` : '') + (S.src.price.ok ? ` · ${fmt(S.price.size)} ASIN prices loaded` : ' · PRICES tab not loaded, so price columns show –');
+  if(!waitBox('nWait','nBody','inf','INF user wise','city, area, client_code, date, timestamp, amz_username, username, process, location_id, asin, product_title, quantity, new_total_quantity')) return;
+  const rs = infFiltered(), tot = sum(rs,r=>r.qty), totV = sum(rs,r=>r.amt||0), noP = new Set(rs.filter(r=>r.asin && r.mrp==null).map(r=>r.asin)).size, pct = v => tot ? (v/tot*100).toFixed(1)+'%' : '–';
+  const byDay = infRoll(rs, r=>r.day).sort((x,y)=>x.k<y.k?-1:1), byStore = infRoll(rs, r=>r.store).sort((x,y)=>y.q-x.q), byUser = infRoll(rs, r=>r.uid).sort((x,y)=>y.q-x.q), byAsin = infRoll(rs, r=>r.asin).sort((x,y)=>y.q-x.q);
+  N.users = byUser; N.asins = byAsin;
+    $('nKpis').innerHTML = [['INF count (units)',fmt(tot)],['INF price (qty × MRP)',fmt2(totV)],['INF records',fmt(rs.length)],['Users with INF',fmt(byUser.length)],['ASINs',fmt(byAsin.length)],['Stores',fmt(byStore.length)],['ASINs without price',fmt(noP)]]
+    .map(x=>`<div class="kpi"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('');
+  chart('cInfDay',{ type:'bar', data:{ labels:byDay.map(g=>isoToDmy(g.k)), datasets:[{label:'INF count', data:byDay.map(g=>g.q), backgroundColor:COL[0]}]}, options:{ plugins:{legend:{display:false}}, scales:{ y:{beginAtZero:true,title:{display:true,text:'INF units'}} } } }, !byDay.length);
+  const tu = byUser.slice(0,10);
+  chart('cInfUser',{ type:'bar', data:{ labels:tu.map(g=>cut(g.r0.user,26)), datasets:[{label:'INF count', data:tu.map(g=>g.q), backgroundColor:RED}]}, options:{ indexAxis:'y', plugins:{legend:{display:false}} } }, !tu.length);
+  chart('cInfStore',{ type:'bar', data:{ labels:byStore.map(g=>g.k), datasets:[{label:'INF count', data:byStore.map(g=>g.q), backgroundColor:COL[1]}]}, options:{ plugins:{legend:{display:false}}, scales:{ y:{beginAtZero:true} } } }, !byStore.length);
+  $('nDateTbl').innerHTML = T(['Date','INF count','INF price','Records','Users','ASINs','Stores','Share'], [...byDay].reverse().slice(0,90).map(g=>[isoToDmy(g.k), '<b>'+fmt(g.q)+'</b>', fmt2(g.v), fmt(g.n), fmt(g.users.size), fmt(g.asins.size), fmt(g.stores.size), pct(g.q)]));
+  $('nStoreTbl').innerHTML = T(['Store','Area','INF count','INF price','Records','Users','ASINs','Share'], byStore.map(g=>[esc(g.k), esc(g.r0.area), '<b>'+fmt(g.q)+'</b>', fmt2(g.v), fmt(g.n), fmt(g.users.size), fmt(g.asins.size), pct(g.q)]));
+  const cur = $('nUser').value;
+  $('nUserCnt').textContent = `(${fmt(byUser.length)} users · click a row to filter)`;
+  $('nUserTbl').innerHTML = byUser.length ? '<thead><tr><th class="n">#</th><th>User</th><th>AMZ username</th><th>Store(s)</th><th class="n">INF count</th><th class="n">INF price</th><th class="n">Records</th><th class="n">ASINs</th><th class="n">Days</th><th class="n">Share</th></tr></thead><tbody>' +
+    byUser.map((g,i)=>{ const ss = [...g.stores]; return `<tr data-u="${esc(g.r0.user)}" style="cursor:pointer${g.r0.user===cur?';background:#FFF4DD':''}" title="Click to show only this user's raw rows"><td class="n">${i+1}</td><td>${esc(g.r0.user)}</td><td>${esc(g.r0.amz)}</td><td>${esc(ss.slice(0,3).join(', '))}${ss.length>3?' +'+(ss.length-3):''}</td><td class="n"><b>${fmt(g.q)}</b></td><td class="n">${fmt2(g.v)}</td><td class="n">${fmt(g.n)}</td><td class="n">${fmt(g.asins.size)}</td><td class="n">${fmt(g.days.size)}</td><td class="n">${pct(g.q)}</td></tr>`; }).join('') + '</tbody>'
+    : '<tbody><tr><td class="empty">No records match the current filters.</td></tr></tbody>';
+  const lim = Math.min(N.aLimit, byAsin.length);
+  $('nAsinCnt').textContent = `(showing ${fmt(lim)} of ${fmt(byAsin.length)} ASINs)`; $('nAsinMore').disabled = lim >= byAsin.length;
+  $('nAsinTbl').innerHTML = byAsin.length ? '<table><thead><tr><th class="n">#</th><th>ASIN</th><th>Item</th><th>Store(s)</th><th class="n">MRP</th><th class="n">INF count</th><th class="n">INF price</th><th class="n">Records</th><th class="n">Users</th><th class="n">Share</th></tr></thead><tbody>' +
+    byAsin.slice(0,lim).map((g,i)=>{ const ss = [...g.stores]; return `<tr><td class="n">${i+1}</td><td>${esc(g.k)}</td><td title="${esc(g.r0.item)}">${esc(cut(g.r0.item,70))}</td><td>${esc(ss.slice(0,3).join(', '))}${ss.length>3?' +'+(ss.length-3):''}</td><td class="n">${g.r0.mrp==null?'–':fmt2(g.r0.mrp)}</td><td class="n"><b>${fmt(g.q)}</b></td><td class="n">${g.r0.mrp==null?'–':fmt2(g.v)}</td><td class="n">${fmt(g.n)}</td><td class="n">${fmt(g.users.size)}</td><td class="n">${pct(g.q)}</td></tr>`; }).join('') + '</tbody></table>' : EMPTY;
+  renderInfTable(rs);
+}
+const nCols = [['d','Date'],['time','Time'],['area','Area'],['store','Store'],['user','User'],['amz','AMZ username'],['proc','Process'],['loc','Location'],['asin','ASIN'],['item','Item'],['qty','Quantity','n'],['mrp','MRP','n'],['amt','Price (qty × MRP)','n'],['newq','New total','n'],['ref','Reference']];
+const NUMK = ['qty','newq','mrp','amt'];
+const nCell = (r,k) => k==='d' ? r.ds : (k==='mrp'||k==='amt') ? (r[k]==null ? '' : +r[k].toFixed(2)) : r[k];
+function renderInfTable(rs){
+  rs = rs || infFiltered(); const q = $('nQ').value.trim().toLowerCase();
+  let rows = q ? rs.filter(r => nCols.some(([k]) => String(nCell(r,k)).toLowerCase().includes(q))) : rs.slice();
+  sortRows(rows, N.sort.k, N.sort.dir, (r,k) => k==='d' ? (r.d?+r.d:0) : (r[k]==null || r[k]==='' ? (NUMK.includes(k) ? -1e18 : '') : r[k])); N.rows = rows;
+  const slice = pager(N, rows, 'n');
+  $('nCnt').textContent = `(${fmt(rows.length)} rows · INF count ${fmt(sum(rows,r=>r.qty))} · price ${fmt2(sum(rows,r=>r.amt||0))})`;
+  $('nTbl').innerHTML = '<thead><tr>' + nCols.map(([k,l,n])=>`<th class="${n||''}" data-k="${k}" tabindex="0">${l}${N.sort.k===k?(N.sort.dir>0?' ▲':' ▼'):''}</th>`).join('') + '</tr></thead><tbody>' +
+    (slice.length ? slice.map(r=>'<tr>'+nCols.map(([k,,n])=>{ const v = nCell(r,k); return `<td class="${n||''}" title="${esc(v)}">${n ? (v===''?'–':fmt2(v)) : esc(v)}</td>`; }).join('')+'</tr>').join('') : `<tr><td colspan="${nCols.length}" class="empty">No records match the current filters or search.</td></tr>`) + '</tbody>';
+}
+function infOnFilter(){ N.page = 0; N.aLimit = 50; const f = $('nFrom').value, t = $('nTo').value;
+  if(f && t && f > t){ banner('infBanner','Start date is after the end date. Please correct the dates.', true); return; }
+  if($('infBanner').classList.contains('warn')) banner('infBanner',''); if(S.loaded) renderInf(); }
+
+/* ====================== wiring ====================== */
+$('title').textContent = CFG.title;
+['iFrom','iTo','iFromT','iToT','iCity','iStore','iTool','iProc','iAdj','iDim'].forEach(id=>$(id).addEventListener('change',irtOnFilter));
+['sFrom','sTo','sCity','sStore','sUser','sProc','sMode','sRes','sTopBy'].forEach(id=>$(id).addEventListener('change',saOnFilter));
+['bFrom','bTo','bCity','bStore','bStatus','bMode'].forEach(id=>$(id).addEventListener('change',bOnFilter));
+document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{ const [a,e] = quickRange(b.dataset.q), v = b.dataset.v; $(v+'From').value = a; $(v+'To').value = e; v==='i' ? irtOnFilter() : v==='s' ? saOnFilter() : v==='n' ? infOnFilter() : bOnFilter(); });
+$('iClear').onclick = () => { ['iFrom','iTo','iQ','iCity','iStore','iTool','iProc','iAdj'].forEach(id=>$(id).value=''); $('iFromT').value='00:00'; $('iToT').value='23:59'; I.aKey=''; banner('banner',''); irtOnFilter(); };
+$('sClear').onclick = () => { ['sFrom','sTo','sQ','sCity','sStore','sUser','sProc'].forEach(id=>$(id).value=''); $('sMode').value='asin'; $('sRes').value='nz'; banner('saBanner',''); saOnFilter(); };
+$('bClear').onclick = () => { ['bFrom','bTo','bCity','bStore','bQ'].forEach(id=>$(id).value=''); $('bStatus').value='pending'; $('bMode').value='pending'; banner('bpBanner',''); bOnFilter(); };
+$('iQ').addEventListener('input',()=>{ I.page = 0; renderIrtTable(); });
+$('sQ').addEventListener('input',()=>{ A.page = 0; renderSaTable(); });
+$('bQ').addEventListener('input',bOnFilter);
+['nFrom','nTo','nArea','nStore','nUser','nProc'].forEach(id=>$(id).addEventListener('change',infOnFilter));
+$('nClear').onclick = () => { ['nFrom','nTo','nArea','nStore','nUser','nProc','nQ'].forEach(id=>$(id).value=''); banner('infBanner',''); infOnFilter(); };
+$('nQ').addEventListener('input',()=>{ N.page = 0; renderInfTable(); });
+$('nTbl').addEventListener('click',e=>{ const th = e.target.closest('th[data-k]'); if(!th) return; const k = th.dataset.k; N.sort = { k, dir: N.sort.k===k ? -N.sort.dir : (NUMK.includes(k)||k==='d' ? -1 : 1) }; renderInfTable(); });
+$('nUserTbl').addEventListener('click',e=>{ const tr = e.target.closest('tr[data-u]'); if(!tr) return; const sel = $('nUser'); sel.value = sel.value === tr.dataset.u ? '' : tr.dataset.u; infOnFilter(); });
+$('nPrev').onclick = () => { N.page--; renderInfTable(); }; $('nNext').onclick = () => { N.page++; renderInfTable(); };
+$('nAsinMore').onclick = () => { N.aLimit += 50; renderInf(); };
+$('nCsv').onclick = () => download('inf-raw-data.csv', nCols.map(c=>c[1]), N.rows.map(r=>nCols.map(([k])=>nCell(r,k))));
+$('nUserCsv').onclick = () => download('inf-user-wise.csv', ['Rank','User','AMZ username','Stores','INF count','INF price','Records','ASINs','Days'], N.users.map((g,i)=>[i+1,g.r0.user,g.r0.amz,[...g.stores].join(' / '),g.q,g.v.toFixed(2),g.n,g.asins.size,g.days.size]));
+$('nAsinCsv').onclick = () => download('inf-asin-wise.csv', ['Rank','ASIN','Item','Stores','MRP','INF count','INF price','Records','Users'], N.asins.map((g,i)=>[i+1,g.k,g.r0.item,[...g.stores].join(' / '),g.r0.mrp==null?'':g.r0.mrp,g.q,g.r0.mrp==null?'':g.v.toFixed(2),g.n,g.users.size]));
+$('iTbl').addEventListener('click',e=>{ const th = e.target.closest('th[data-k]'); if(!th) return; const k = th.dataset.k; I.sort = { k, dir: I.sort.k===k ? -I.sort.dir : 1 }; renderIrtTable(); });
+$('sTbl').addEventListener('click',e=>{ const th = e.target.closest('th[data-k]');
+  if(th){ const k = th.dataset.k; A.sort = { k, dir: A.sort.k===k ? -A.sort.dir : (['net','plus','minus','n','netVal'].includes(k) ? -1 : 1) }; renderSaTable(); return; }
+  const tr = e.target.closest('tr[data-i]'); if(!tr) return; const g = A.rows[+tr.dataset.i]; if(!g) return; A.open.has(g.key) ? A.open.delete(g.key) : A.open.add(g.key); renderSaTable(); });
+$('iPrev').onclick = () => { I.page--; renderIrtTable(); }; $('iNext').onclick = () => { I.page++; renderIrtTable(); };
+$('sPrev').onclick = () => { A.page--; renderSaTable(); }; $('sNext').onclick = () => { A.page++; renderSaTable(); };
+$('bPrev').onclick = () => { B.page--; bpTable(); }; $('bNext').onclick = () => { B.page++; bpTable(); };
+$('iChips').addEventListener('click',e=>{ const b = e.target.closest('.chip'); if(!b) return; I.aKey = b.dataset.t; I.aLimit = 50; renderIrtAsin(irtFiltered()); });
+$('iAsinMore').onclick = () => { I.aLimit += 50; renderIrtAsin(irtFiltered()); };
+$('iAsinTop').onclick = () => { I.aLimit = 500; renderIrtAsin(irtFiltered()); };
+$('iAsinCsv').onclick = () => download('irt-asin-value-wise.csv', ['Rank','ASIN','Item name','Stores','Records','Net units','Units affected','Value'], I.asinAll.map((g,i)=>[i+1,g.asin,g.item,[...g.stores].join(' / '),g.n,g.net,g.abs,g.val.toFixed(2)]));
+$('iCsv').onclick = () => { const C = iCols(); download('irt-filtered-records.csv', C.map(c=>c[1]), I.rows.map(r=>C.map(([k])=>iCell(r,k)))); };
+$('sPMore').onclick = () => { A.pLimit += 50; renderSaProd(); };
+$('sPCsv').onclick = () => download('store-adjustment-product-wise.csv', ['Rank','ASIN','Item','Stores','Unit cost','Days','Plus units','Minus units','Net units','Plus value','Minus value','Net value'],
+  A.prodAll.map((o,i)=>[i+1,o.asin,o.item,[...o.stores].join(' / '),o.has?o.cpu.toFixed(2):'',o.days,o.pu,o.mu,o.nu,o.has?o.pv.toFixed(2):'',o.has?o.mv.toFixed(2):'',o.has?o.nv.toFixed(2):'']));
+$('sCsv').onclick = () => download('store-adjustment-net.csv', sCols.map(c=>c[1]), A.rows.map(g=>sCols.map(([k])=>sText(g,k))));
+$('sRawCsv').onclick = () => download('store-adjustment-raw-entries.csv', ['Date','Time','Store','Location','ASIN','Item','User','Quantity','New total','Process','Reference','Unit cost','Value'],
+  A.raw.map(r=>{ const c = cpuOf(r.store, r.asin); return [r.ds,r.time,r.store,r.loc,r.asin,r.item,r.user,r.qty,r.newq,r.proc,r.ref,c==null?'':c.toFixed(2),c==null?'':(r.qty*c).toFixed(2)]; }));
+$('bCsv').onclick = () => download('bto-returned-orders.csv', ['Order ID','Store','Return date','Time','Units returned','Added back','Not added back','Status','ASINs not added back'], B.rows.map(o=>[o.id,o.store,o.ds,o.ret,o.exp,o.add,o.pend,o.st,o.pendS]));
+$('bAsinCsv').onclick = () => download('bto-returned-asins.csv', ['Store','ASIN','Item','Orders','Units returned','Added back','Not added back'], B.asinRows.map(r=>[r.store,r.asin,r.item,r.n,r.exp,r.add,r.pend]));
+
+function showTab(t){
+  TAB = t;
+  $('viewIrt').hidden = t !== 'irt'; $('viewSa').hidden = t !== 'sa'; $('viewBp').hidden = t !== 'bp'; $('viewInf').hidden = t !== 'inf';
+  document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected', String(b.dataset.tab===t)));
+  if(S.loaded) renderAll();
+  try{ history.replaceState(null,'', t==='irt' ? location.pathname + location.search : '#' + t); }catch(e){}
+}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+if(['#sa','#bp','#inf'].includes(location.hash)) showTab(location.hash.slice(1));
+$('refresh').onclick = () => load(true);
+let timer = null;
+function schedule(){ clearTimeout(timer); const ms = +$('every').value; if(ms) timer = setTimeout(()=>{ if(!document.hidden) load(false); schedule(); }, ms); }
+$('every').onchange = schedule; schedule();
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) load(false); });
+load(true);
+</script>
+<script>
+'use strict';
+/* Net each ASIN per store across all dates and locations in the filtered data */
+saNet = function(raw){
+  const m = new Map();
+  raw.forEach(r => {
+    const key = r.store + '\u0001' + r.asin;
+    let g = m.get(key);
+    if(!g){ g = { key, store:r.store, asin:r.asin, item:'', locs:new Set(), users:new Set(), days:new Set(), raw:[], plus:0, minus:0, net:0, n:0 }; m.set(key, g); }
+    if(!g.item && r.item) g.item = r.item;
+    if(r.day) g.days.add(r.day);
+    g.locs.add(r.loc);
+    g.users.add(r.user);
+    g.raw.push({ ...r, time: r.ds + ' ' + r.time });   /* show date + time in expanded rows */
+    g.n++;
+    if(r.qty > 0) g.plus += r.qty; else g.minus += -r.qty;
+    g.net += r.qty;
+  });
+
+  return [...m.values()].map(g => {
+    const days = [...g.days].sort(), last = days[days.length - 1] || '';
+    g.day = last;                       /* date-wise table uses the last entry date */
+    g.d = last ? parseDate(last) : null;
+    g.ds = !last ? '' : (days.length > 1 ? isoToDmy(days[0]) + ' to ' : '') + isoToDmy(last);
+    g.dayCount = days.length;
+    g.res = g.net > 0 ? 'plus' : g.net < 0 ? 'minus' : 'zero';
+    g.locS = [...g.locs].join(', ');
+    g.userS = [...g.users].join(', ');
+    g.abs = Math.abs(g.net);
+    g.cpu = cpuOf(g.store, g.asin);
+    g.netVal = g.cpu == null ? 0 : g.net * g.cpu;
+    return g;
+  });
+};
+
+$('sMode').closest('label').hidden = true;   /* "Net per" is no longer needed */
+if(S.loaded) renderAll();
+</script>
+</body>
+</html>
